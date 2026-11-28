@@ -1,0 +1,109 @@
+{
+ "actions": [],
+ "allow_bulk_edit": 1,
+ "creation": "2026-11-26 16:09:22.683640",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "domain",
+  "support_contact",
+  "trial_days",
+  "grace_days",
+  "sec_signup",
+  "allow_self_signup",
+  "daily_signup_cap",
+  "signup_plan",
+  "turnstile_site_key",
+  "turnstile_secret"
+ ],
+ "fields": [
+  {
+   "default": "deskanion.com",
+   "description": "Shops open at NAME.this-domain",
+   "fieldname": "domain",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Shop domain",
+   "reqd": 1
+  },
+  {
+   "fieldname": "support_contact",
+   "fieldtype": "Data",
+   "label": "Support phone or email shown to shops"
+  },
+  {
+   "default": "30",
+   "fieldname": "trial_days",
+   "fieldtype": "Int",
+   "label": "Free trial days"
+  },
+  {
+   "default": "7",
+   "fieldname": "grace_days",
+   "fieldtype": "Int",
+   "label": "Days a shop keeps working after payment is due"
+  },
+  {
+   "fieldname": "sec_signup",
+   "fieldtype": "Section Break",
+   "label": "Self sign-up (Start free trial page)"
+  },
+  {
+   "default": "0",
+   "fieldname": "allow_self_signup",
+   "fieldtype": "Check",
+   "label": "Allow traders to start a free trial themselves"
+  },
+  {
+   "default": "20",
+   "fieldname": "daily_signup_cap",
+   "fieldtype": "Int",
+   "label": "Most new trials a day"
+  },
+  {
+   "fieldname": "signup_plan",
+   "fieldtype": "Link",
+   "label": "Plan for new trials",
+   "options": "Tenant Plan"
+  },
+  {
+   "fieldname": "turnstile_site_key",
+   "fieldtype": "Data",
+   "label": "Cloudflare Turnstile site key",
+   "description": "Bot check on the sign-up page. Cloudflare dashboard → Turnstile → Add widget (domain admin.deskanion.com)."
+  },
+  {
+   "fieldname": "turnstile_secret",
+   "fieldtype": "Password",
+   "label": "Cloudflare Turnstile secret key"
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-11-26 23:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Erp Control",
+ "name": "Control Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

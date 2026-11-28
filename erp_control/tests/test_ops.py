@@ -1,0 +1,355 @@
+"""Operations engine rules (T-070 step 3). Shop and bench steps are replaced by stand-ins here; the
+real end-to-end run is in docs/PROGRESS.md (shop t070-b made from the panel). Every test is rolled back.
+
+Run: bash deploy/dev.sh test admin.localhost erp_control --module erp_control.tests.test_ops
+"""
+
+import importlib.util
+import unittest
+from unittest import mock
+
+import frappe
+from frappe.tests import IntegrationTestCase
+from frappe.utils import add_days, add_to_date, now_datetime, today
+
+from erp_control import ops, rules
+from erp_control.tests.test_doctypes import ControlCase, tenant
+
+
+# Create imports erp_mandi (shop setup steps). The CI bench has only erp_control (ci/check.sh), so
+# those tests skip there, like test_rules.test_catalogue_matches_erp_mandi (audit 2026-11-28).
+NEEDS_MANDI = unittest.skipUnless(importlib.util.find_spec("erp_mandi"), "erp_mandi is not on this bench")
+
+
+def open_actions(name):
+    return frappe.get_all("Tenant Action", filters={"tenant": name, "status": ["in", ["queued", "running"]]}, pluck="action")
+
+
+class TestQueue(ControlCase):
+    def test_create_is_queued_once_and_enqueued_on_long(self):
+        t = tenant().insert()
+        with mock.patch.object(frappe, "enqueue") as enqueue:
+            name = ops.queue_action(t.name, "create")
+            with self.assertRaises(frappe.ValidationError):
+                ops.queue_action(t.name, "create")  # second click while the first is open
+        self.assertEqual(open_actions(t.name), ["create"])
+        kwargs = enqueue.call_args.kwargs
+        self.assertEqual((enqueue.call_args.args[0], kwargs["queue"], kwargs["action_name"]), ("erp_control.ops.run_action", "long", name))
+        self.assertTrue(kwargs["enqueue_after_commit"])
+
+    def test_order_rules(self):
+        t = tenant().insert()
+        with mock.patch.object(frappe, "enqueue"):
+            for action in ("apply", "pause", "health"):
+                with self.assertRaises(frappe.ValidationError):
+                    ops.queue_action(t.name, action)  # not created yet
+            with self.assertRaises(frappe.ValidationError):
+                ops.queue_action(t.name, "wipe")
+            t.db_set({"provisioned": 1, "status": "closed"})
+            with self.assertRaises(frappe.ValidationError):
+                ops.queue_action(t.name, "create")  # already created
+            with self.assertRaises(frappe.ValidationError):
+                ops.queue_action(t.name, "apply")  # closed
+            ops.queue_action(t.name, "resume")
+
+    def test_only_system_manager(self):
+        t = tenant().insert()
+        user = frappe.get_doc({"doctype": "User", "email": "t070-ops@example.invalid", "first_name": "Ops",
+                               "send_welcome_email": 0, "user_type": "System User"}).insert()
+        frappe.set_user(user.name)
+        with mock.patch.object(frappe, "enqueue"), self.assertRaises(frappe.PermissionError):
+            ops.queue_action(t.name, "create")
+        for fn in (ops.show_logins, ops.forget_logins):
+            with self.assertRaises(frappe.PermissionError):
+                fn(t.name)
+
+    def test_lost_running_action_expires(self):
+        t = tenant().insert()
+        t.db_set("provisioned", 1)
+        old = frappe.get_doc({"doctype": "Tenant Action", "tenant": t.name, "action": "health", "status": "running"}).insert()
+        frappe.db.set_value("Tenant Action", old.name, "started", add_to_date(now_datetime(), hours=-(ops.STALE_HOURS + 1)))
+        with mock.patch.object(frappe, "enqueue"):
+            ops.queue_action(t.name, "health")
+        self.assertEqual(frappe.db.get_value("Tenant Action", old.name, "status"), "failed")
+
+    def test_lost_waiting_action_expires(self):
+        t = tenant().insert()
+        t.db_set("provisioned", 1)
+        old = frappe.get_doc({"doctype": "Tenant Action", "tenant": t.name, "action": "apply", "status": "queued"}).insert()
+        frappe.db.set_value("Tenant Action", old.name, "creation", add_to_date(now_datetime(), hours=-(ops.STALE_HOURS + 1)))
+        self.assertIsNone(ops.panel_state(t.name)["open"])
+        with mock.patch.object(frappe, "enqueue"):
+            ops.queue_action(t.name, "health")
+        self.assertEqual(frappe.db.get_value("Tenant Action", old.name, "status"), "failed")
+
+
+class TestRun(ControlCase):
+    def queued(self, t, action):
+        return frappe.get_doc({"doctype": "Tenant Action", "tenant": t.name, "action": action, "status": "queued"}).insert()
+
+    def test_success_is_recorded(self):
+        t = tenant().insert()
+        log = self.queued(t, "health")
+        with mock.patch.dict(ops.HANDLERS, {"health": lambda doc: ("Health checked.", {"users_count": 5})}), \
+                mock.patch.object(frappe.db, "commit"):
+            ops.run_action(log.name)
+        log.reload()
+        self.assertEqual((log.status, log.message), ("done", "Health checked."))
+        self.assertIn('"users_count": 5', log.details)
+        self.assertTrue(log.started and log.finished)
+
+    def test_repeated_job_does_nothing(self):
+        t = tenant().insert()
+        log = self.queued(t, "health")
+        frappe.flags.erp_control_runner = True
+        log.status = "done"
+        log.save()
+        frappe.flags.erp_control_runner = False
+        handler = mock.Mock()
+        with mock.patch.dict(ops.HANDLERS, {"health": handler}):
+            ops.run_action(log.name)
+        handler.assert_not_called()
+
+    def test_failure_is_recorded_and_status_change_undone(self):
+        t = tenant().insert()
+        t.db_set({"provisioned": 1, "status": "active"})
+        log = self.queued(t, "pause")
+        frappe.db.savepoint("before_run")
+
+        def broken_shop(*args, **kwargs):
+            raise ops.StepFailed("Step 'apply' did not finish: shop not reachable")
+
+        # run_action commits; keep this test's data by turning commits into savepoint releases.
+        with mock.patch.object(ops, "shop", broken_shop), mock.patch.object(frappe.db, "commit"), \
+                mock.patch.object(frappe.db, "rollback", lambda *a, **k: frappe.db.sql("rollback to savepoint before_run")), \
+                mock.patch.object(frappe, "log_error"):
+            ops.run_action(log.name)
+        log.reload()
+        self.assertEqual(log.status, "failed")
+        self.assertIn("shop not reachable", log.message)
+        self.assertEqual(frappe.db.get_value("Tenant", t.name, "status"), "active")  # pause undone
+        self.assertIn("pause:", frappe.db.get_value("Tenant", t.name, "last_error"))
+
+    @NEEDS_MANDI
+    def test_create_refuses_a_shop_it_did_not_make(self):
+        t = tenant(slug="t070-handmade").insert()  # a name no real record uses
+        with mock.patch.object(ops, "site_exists", return_value=True), mock.patch.object(ops, "site_marker", return_value=None), \
+                mock.patch.object(ops, "shop") as shop, mock.patch.object(ops, "bench_cmd") as bench:
+            with self.assertRaises(ops.StepFailed) as caught:
+                ops._create(t)
+        self.assertIn("was not made by this panel", str(caught.exception))
+        shop.assert_not_called()
+        bench.assert_not_called()
+
+    @NEEDS_MANDI
+    def test_create_without_root_password_stops_before_anything(self):
+        t = tenant().insert()
+        with mock.patch.object(ops, "site_exists", return_value=False), mock.patch.dict("os.environ", {"DB_ROOT_PASSWORD": ""}), \
+                mock.patch.object(ops, "bench_cmd") as bench, mock.patch.object(ops, "make_site") as make:
+            with self.assertRaises(ops.StepFailed):
+                ops._create(t)
+        bench.assert_not_called()
+        make.assert_not_called()
+
+    def test_apply_sends_record_features_and_two_step(self):
+        t = tenant(two_step=0, feature_overrides=[{"feature": "khata_book", "enabled": 1}]).insert()
+        with mock.patch.object(ops, "shop", return_value={"changed": ["erp_tenant"]}) as shop:
+            message, details = ops._apply(t)
+        args = shop.call_args.kwargs
+        self.assertEqual(shop.call_args.args, (t.site_name, "apply"))
+        self.assertEqual(args["tenant"]["status"], "trial")
+        self.assertEqual(args["config"]["erp_mandi_khata_book_policy"], "mandi-khata-book-v1")
+        self.assertEqual(args["config"]["erp_mandi_returns_policy"], "off")
+        self.assertEqual(args["two_step"], 0)
+        self.assertIn("Khata book entry", details["features_on"])
+
+    def test_resume_status(self):
+        day = today()
+        self.assertEqual(rules.status_after_resume(None, add_days(day, 5), day), "active")
+        self.assertEqual(rules.status_after_resume(add_days(day, 3), None, day), "trial")
+        self.assertEqual(rules.status_after_resume(add_days(day, -1), add_days(day, -1), day), "grace")
+
+
+class TestLogins(ControlCase):
+    def test_show_once_logged_then_forget(self):
+        t = tenant().insert()
+        with self.assertRaises(frappe.ValidationError):
+            ops.show_logins(t.name)
+        ops.set_encrypted_password("Tenant", t.name, '["Shop: https://x", "owner  o@x.invalid  pw"]', ops.LOGINS_FIELD)
+        self.assertEqual(ops.show_logins(t.name)[1], "owner  o@x.invalid  pw")
+        self.assertNotIn("pw", str(frappe.get_doc("Tenant", t.name).as_dict()))  # never a plain field
+        self.assertEqual(frappe.db.count("Tenant Action", {"tenant": t.name, "action": "logins"}), 1)
+        ops.forget_logins(t.name)
+        with self.assertRaises(frappe.ValidationError):
+            ops.show_logins(t.name)
+
+
+class TestPanel(ControlCase):
+    def test_page_state(self):
+        t = tenant().insert()
+        state = ops.panel_state(t.name)
+        self.assertEqual((state["open"], state["recent"], state["has_logins"]), (None, [], False))
+        lost = frappe.get_doc({"doctype": "Tenant Action", "tenant": t.name, "action": "health", "status": "running"}).insert()
+        frappe.db.set_value("Tenant Action", lost.name, "started", add_to_date(now_datetime(), hours=-(ops.STALE_HOURS + 1)))
+        self.assertIsNone(ops.panel_state(t.name)["open"])  # a lost action does not block the buttons
+        self.assertEqual(frappe.db.get_value("Tenant Action", lost.name, "status"), "running")  # and nothing is written
+        waiting = frappe.get_doc({"doctype": "Tenant Action", "tenant": t.name, "action": "apply", "status": "queued"}).insert()
+        ops.set_encrypted_password("Tenant", t.name, '["x"]', ops.LOGINS_FIELD)
+        state = ops.panel_state(t.name)
+        self.assertEqual(state["open"].name, waiting.name)
+        self.assertTrue(state["has_logins"])
+        self.assertNotIn('"x"', frappe.as_json(state))  # never the passwords themselves
+
+    def test_page_state_only_system_manager(self):
+        t = tenant().insert()
+        user = frappe.get_doc({"doctype": "User", "email": "t070-panel@example.invalid", "first_name": "Panel",
+                               "send_welcome_email": 0, "user_type": "System User"}).insert()
+        frappe.set_user(user.name)
+        with self.assertRaises(frappe.PermissionError):
+            ops.panel_state(t.name)
+
+
+class TestAdminPassword(ControlCase):
+    def test_new_password_set_in_shop_then_kept(self):
+        t = tenant().insert()
+        t.db_set("provisioned", 1)
+        with mock.patch.object(ops, "shop", return_value={"done": "admin_password"}) as shop:
+            ops._admin_password(t)
+        secret = shop.call_args.kwargs["secret"]
+        self.assertEqual(shop.call_args.args, (t.site_name, "admin_password"))
+        self.assertGreaterEqual(len(secret), 20)
+        self.assertNotIn(secret, frappe.as_json(shop.call_args.args))  # never in the command arguments
+        self.assertEqual(ops.show_admin_password(t.name), secret)
+        self.assertTrue(frappe.db.exists("Tenant Action", {"tenant": t.name, "message": "Administrator password shown"}))
+        self.assertTrue(ops.panel_state(t.name)["has_admin_password"])
+        self.assertNotIn(secret, frappe.as_json(frappe.get_doc("Tenant", t.name).as_dict()))
+
+    def test_shop_refused_keeps_old_password(self):
+        t = tenant().insert()
+        ops.set_encrypted_password("Tenant", t.name, "old-password-kept-1234", ops.ADMIN_FIELD)
+        with mock.patch.object(ops, "shop", side_effect=ops.StepFailed("shop not reachable")), self.assertRaises(ops.StepFailed):
+            ops._admin_password(t)
+        self.assertEqual(ops.show_admin_password(t.name), "old-password-kept-1234")
+
+    @NEEDS_MANDI
+    def test_each_shop_its_own_password_kept_before_the_site_exists(self):
+        t = tenant().insert()
+        seen = {}
+
+        def new_site(site, root, admin, apps):
+            seen["given"] = admin
+            seen["kept"] = ops.get_decrypted_password("Tenant", t.name, ops.ADMIN_FIELD, raise_exception=False)
+            raise ops.StepFailed("stop here")
+
+        with mock.patch.object(ops, "site_exists", return_value=False), mock.patch.dict("os.environ", {"DB_ROOT_PASSWORD": "x"}), \
+                mock.patch.object(ops, "make_site", side_effect=new_site), mock.patch.object(frappe.db, "commit"), \
+                self.assertRaises(ops.StepFailed):
+            ops._create(t)
+        self.assertEqual(seen["given"], seen["kept"])
+        self.assertNotEqual(ops.new_admin_password(), ops.new_admin_password())
+
+    def test_new_site_passwords_never_on_the_command_line(self):
+        # Audit 2026-11-27: `ps` on the server showed both passwords while a shop was being made.
+        with mock.patch.object(ops.subprocess, "run", return_value=mock.Mock(returncode=0, stdout="", stderr="")) as run:
+            ops.make_site("t070-x.localhost", "root-secret-1", "admin-secret-2", ("erpnext", "erp_core"))
+        argv, env = run.call_args.args[0], run.call_args.kwargs["env"]
+        self.assertFalse([a for a in argv if "secret" in a])
+        self.assertEqual((env["ERP_DB_ROOT_PASSWORD"], env["ERP_ADMIN_PASSWORD"]), ("root-secret-1", "admin-secret-2"))
+        failed = mock.Mock(returncode=1, stdout="", stderr="Access denied with root-secret-1")
+        with mock.patch.object(ops.subprocess, "run", return_value=failed), self.assertRaises(ops.StepFailed) as caught:
+            ops.make_site("t070-x.localhost", "root-secret-1", "admin-secret-2", ())
+        self.assertNotIn("root-secret-1", str(caught.exception))
+
+    def test_failed_new_site_is_undone_and_an_existing_site_never(self):
+        # Audit 2026-11-27: bench new-site undoes a failure only after asking at a keyboard; the panel
+        # has none, so a half-made site stayed and Create refused it for ever.
+        import os
+        import tempfile
+
+        import frappe.installer
+
+        from erp_control import site_maker
+
+        undone = []
+
+        def fail(*args, rollback_callback=None, **kwargs):
+            rollback_callback.add(lambda: undone.append("removed"))
+            raise SystemExit(1)  # what Frappe's installer does on many errors
+
+        here = os.getcwd()
+        with tempfile.TemporaryDirectory() as bench:
+            os.mkdir(os.path.join(bench, "sites"))
+            env = {"ERP_BENCH": bench, "ERP_DB_ROOT_PASSWORD": "r", "ERP_ADMIN_PASSWORD": "a"}
+            try:
+                with mock.patch.dict("os.environ", env), mock.patch.object(frappe, "init"), \
+                        mock.patch.object(frappe, "destroy"), \
+                        mock.patch.object(frappe.installer, "_new_site", side_effect=fail) as made:
+                    with self.assertRaises(SystemExit):
+                        site_maker.main("t070-y.localhost", ["erpnext"])
+                    self.assertEqual(undone, ["removed"])
+                    os.mkdir(os.path.join(bench, "sites", "t070-z.localhost"))
+                    with self.assertRaises(SystemExit):
+                        site_maker.main("t070-z.localhost", ["erpnext"])
+                    self.assertEqual(made.call_count, 1)  # existing site: installer never started
+            finally:
+                os.chdir(here)
+
+    def test_only_system_manager_sees_it(self):
+        t = tenant().insert()
+        ops.set_encrypted_password("Tenant", t.name, "secret-1234567890", ops.ADMIN_FIELD)
+        user = frappe.get_doc({"doctype": "User", "email": "t070-adm@example.invalid", "first_name": "Adm",
+                               "send_welcome_email": 0, "user_type": "System User"}).insert()
+        frappe.set_user(user.name)
+        with self.assertRaises(frappe.PermissionError):
+            ops.show_admin_password(t.name)
+
+    def test_child_processes_do_not_inherit_root_or_admin_passwords(self):
+        # Audit 2026-11-27: queue-long holds DB_ROOT_PASSWORD; shop_runner and bench child processes must never see it.
+        dirty = {"DB_ROOT_PASSWORD": "root-secret", "ADMIN_PASSWORD": "admin-secret",
+                 "ERP_DB_ROOT_PASSWORD": "stale-root", "ERP_ADMIN_PASSWORD": "stale-admin",
+                 "ERP_CONTROL_SECRET": "stale-secret"}
+        ok = mock.Mock(returncode=0, stdout='ERP_CONTROL_RESULT={"ok": true}\n', stderr="")
+        with mock.patch.dict("os.environ", dirty), mock.patch.object(ops.subprocess, "run", return_value=ok) as run:
+            ops.shop("t070-x.localhost", "health")
+            shop_env = run.call_args.kwargs["env"]
+            ops.bench_cmd("--site", "t070-x.localhost", "migrate")
+            bench_env = run.call_args.kwargs["env"]
+            ops.make_site("t070-x.localhost", "new-root", "new-admin", ("erpnext",))
+            make_env = run.call_args.kwargs["env"]
+        for key in dirty:
+            self.assertNotIn(key, shop_env)
+            self.assertNotIn(key, bench_env)
+        self.assertNotIn("DB_ROOT_PASSWORD", make_env)
+        self.assertNotIn("ADMIN_PASSWORD", make_env)
+        self.assertNotIn("ERP_CONTROL_SECRET", make_env)
+        self.assertEqual((make_env["ERP_DB_ROOT_PASSWORD"], make_env["ERP_ADMIN_PASSWORD"]), ("new-root", "new-admin"))
+
+    @NEEDS_MANDI
+    def test_create_drains_only_this_shops_jobs_never_global_worker(self):
+        # Audit 2026-11-27: `bench worker --burst` inside Create ran queued jobs for every shop on the server.
+        t = tenant().insert()
+        calls = []
+
+        def fake_shop(site, command, **kw):
+            calls.append((site, command, kw.get("mode")))
+            if command == "screens" and kw.get("mode") == "preflight":
+                return {"missing": []}
+            if command == "screens" and kw.get("mode") == "verify":
+                return {"state": {}}
+            if command == "passwords":
+                return {"lines": ["x"]}
+            if command == "apply":
+                return {"changed": []}
+            if command == "health":
+                return {"users_count": 5, "bills_this_month": 0, "db_size_mb": 1.0,
+                        "last_sign_in": None, "last_backup": None}
+            return {"ok": 1}
+
+        with mock.patch.object(ops, "site_exists", return_value=True), \
+                mock.patch.object(ops, "site_marker", return_value=t.slug), \
+                mock.patch.object(ops, "shop", side_effect=fake_shop), \
+                mock.patch.object(ops, "bench_cmd") as bench, \
+                mock.patch("erp_mandi.shop_setup.problems", return_value=[]):
+            ops._create(t)
+        self.assertIn((t.site_name, "drain_jobs", None), calls)
+        self.assertFalse(any(c.args and c.args[0] == "worker" for c in bench.call_args_list))

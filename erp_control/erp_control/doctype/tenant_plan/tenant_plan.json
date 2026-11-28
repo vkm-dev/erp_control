@@ -1,0 +1,114 @@
+{
+ "actions": [],
+ "allow_bulk_edit": 1,
+ "allow_rename": 1,
+ "autoname": "field:plan_name",
+ "creation": "2026-11-26 16:09:22.625085",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "plan_name",
+  "product",
+  "enabled",
+  "is_trial_plan",
+  "price_month",
+  "cb1",
+  "max_users",
+  "max_bills_month",
+  "sec_features",
+  "features"
+ ],
+ "fields": [
+  {
+   "fieldname": "plan_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Plan name",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "default": "Mandi",
+   "fieldname": "product",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Product",
+   "options": "Mandi",
+   "reqd": 1
+  },
+  {
+   "default": "1",
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Can be chosen"
+  },
+  {
+   "default": "0",
+   "fieldname": "is_trial_plan",
+   "fieldtype": "Check",
+   "label": "Free trial plan"
+  },
+  {
+   "fieldname": "price_month",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Price a month (\u20b9)"
+  },
+  {
+   "fieldname": "cb1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "max_users",
+   "fieldtype": "Int",
+   "label": "Most staff users (0 = no limit)"
+  },
+  {
+   "fieldname": "max_bills_month",
+   "fieldtype": "Int",
+   "label": "Most bills a month (0 = no limit)"
+  },
+  {
+   "fieldname": "sec_features",
+   "fieldtype": "Section Break",
+   "label": "Features"
+  },
+  {
+   "fieldname": "features",
+   "fieldtype": "Table",
+   "label": "Features",
+   "options": "Tenant Feature"
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-11-26 16:09:22.625085",
+ "modified_by": "Administrator",
+ "module": "Erp Control",
+ "name": "Tenant Plan",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "plan_name",
+ "sort_order": "ASC",
+ "states": [],
+ "track_changes": 1
+}

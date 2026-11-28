@@ -1,0 +1,148 @@
+"""Runs ONE fixed command inside ONE shop site, in its own process (ADR-053, T-070 step 3).
+
+The control plane never opens a shop's database from the admin site's process. The operations
+engine (erp_control/ops.py) starts:
+
+    env/bin/python -m erp_control.shop_runner SITE COMMAND '<json args>'
+
+and reads the single line `ERP_CONTROL_RESULT=<json>` it prints. Commands are a fixed list; each is
+safe to run again. Results carry counts and settings only, never shop data (names, amounts).
+"""
+
+import json
+import os
+import sys
+
+MARKER = "erp_control_tenant"  # set on every shop the panel made; Create refuses other shops
+
+
+def _company(args):
+    from erp_mandi.shop_setup import create_company
+    create_company(args["shop_name"], args["abbr"])
+    return {"done": "company"}
+
+
+def _screens(args):
+    from erp_mandi.shop_setup import screen_settings
+    return screen_settings(args["mode"], args.get("customer_group", "Walk-in"), args.get("territory", "Local"))
+
+
+def _enable(args):
+    import frappe
+    from erp_mandi.shop_setup import enable
+    tax = args.get("mandi_tax_percent")
+    enable(frappe.local.site, None if tax is None else str(tax), args.get("sells"))
+    return {"done": "enable"}
+
+
+def _passwords(args):
+    import frappe
+    from erp_mandi.shop_setup import set_passwords
+    return {"lines": set_passwords(frappe.local.site)}
+
+
+def _apply(args):
+    """Write the tenant record, feature switches and two-step sign-in. Config writes are file-locked."""
+    import frappe
+    from frappe.installer import update_site_config
+    changed = []
+    wanted = {"erp_tenant": args["tenant"], **args["config"]}
+    for key, value in wanted.items():
+        if frappe.conf.get(key) != value:
+            update_site_config(key, value)
+            changed.append(key)
+    two_step = 1 if args.get("two_step") else 0
+    if frappe.db.get_single_value("System Settings", "enable_two_factor_auth") != two_step:
+        frappe.db.set_single_value("System Settings", "enable_two_factor_auth", two_step)
+        changed.append("two_step")
+    frappe.db.commit()
+    frappe.clear_cache()
+    return {"changed": changed}
+
+
+def _health(args):
+    import datetime
+    import glob
+
+    import frappe
+    from erp_core.tenant import month_range
+    today = frappe.utils.getdate()
+    start, end = month_range(today)
+    staff = {"enabled": 1, "user_type": "System User", "name": ["not in", ["Administrator", "Guest"]]}
+    newest = frappe.get_all("User", filters={**staff, "last_login": ["is", "set"]}, fields=["last_login"],
+                            order_by="last_login desc", limit=1)
+    last_login = newest[0].last_login if newest else None
+    size = frappe.db.sql("select sum(data_length + index_length) from information_schema.tables where table_schema = %s",
+                         frappe.conf.db_name)[0][0] or 0
+    backup = frappe.conf.get("erp_last_backup")
+    files = sorted(glob.glob(frappe.get_site_path("private", "backups", "*-database*.sql.gz")), key=os.path.getmtime)
+    if files:
+        # File times are UTC instants; show them in the shop's own time zone (Asia/Kolkata).
+        utc = datetime.datetime.fromtimestamp(os.path.getmtime(files[-1]), datetime.timezone.utc).replace(tzinfo=None)
+        newest = frappe.utils.convert_utc_to_system_timezone(utc).replace(tzinfo=None).isoformat(sep=" ", timespec="seconds")
+        backup = max(filter(None, [backup, newest]))
+    return {"users_count": frappe.db.count("User", staff),
+            "bills_this_month": frappe.db.count("Sales Invoice", {"docstatus": 1, "is_return": 0, "posting_date": ["between", [start, end]]}),
+            "last_sign_in": str(last_login) if last_login else None,
+            "db_size_mb": round(float(size) / 1048576, 1),
+            "last_backup": backup}
+
+
+def _admin_password(args):
+    """Set the shop's Administrator password. The password comes in the environment
+    (ERP_CONTROL_SECRET), never on the command line where other processes could read it."""
+    import frappe
+    from frappe.utils.password import update_password
+    secret = os.environ.get("ERP_CONTROL_SECRET") or ""
+    if len(secret) < 16:
+        raise RuntimeError("No new password was given.")
+    update_password("Administrator", secret)
+    frappe.db.commit()
+    return {"done": "admin_password"}
+
+
+def _mark(args):
+    import frappe
+    from frappe.installer import update_site_config
+    if frappe.conf.get(MARKER) not in (None, args["slug"]):
+        raise RuntimeError("This address belongs to another shop record.")
+    if frappe.conf.get(MARKER) != args["slug"]:
+        update_site_config(MARKER, args["slug"])
+    if args.get("host_name") and frappe.conf.get("host_name") != args["host_name"]:
+        update_site_config("host_name", args["host_name"])
+    return {"done": "mark"}
+
+
+def _drain_jobs(args):
+    import frappe
+    from erp_mandi.shop_setup import drain_site_jobs
+    return {"ran": drain_site_jobs(frappe.local.site)}
+
+
+COMMANDS = {"company": _company, "screens": _screens, "enable": _enable, "passwords": _passwords,
+            "apply": _apply, "health": _health, "mark": _mark, "drain_jobs": _drain_jobs,
+            "admin_password": _admin_password}
+
+
+def main(site, command, raw):
+    import frappe
+    if command not in COMMANDS:
+        raise SystemExit(f"Unknown command {command}")
+    os.chdir(os.path.join(os.environ.get("ERP_BENCH") or _bench(), "sites"))
+    frappe.init(site, sites_path=".")
+    frappe.connect()
+    try:
+        frappe.set_user("Administrator")
+        result = COMMANDS[command](json.loads(raw or "{}"))
+    finally:
+        frappe.destroy()
+    print("ERP_CONTROL_RESULT=" + json.dumps(result, default=str))
+
+
+def _bench():
+    here = os.path.abspath(os.path.dirname(__file__))
+    return os.path.abspath(os.path.join(here, "..", "..", ".."))  # apps/erp_control/erp_control -> bench
+
+
+if __name__ == "__main__":
+    main(*sys.argv[1:4])

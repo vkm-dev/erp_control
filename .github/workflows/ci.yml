@@ -1,0 +1,63 @@
+name: Control plane install and tests (T-070)
+
+# Manual until repository publication and the dependency revision are approved.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  control:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    services:
+      mariadb:
+        image: mariadb@sha256:a7d00b634afd006d6df9aa14fbb8f06b582bf1cc3d1fa4ad5c71c76b38f967f2
+        env:
+          MARIADB_ROOT_PASSWORD: ci-only
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=30
+      redis-cache:
+        image: redis@sha256:a0a81b2b7b0cd25bb16c85e6f62dbd00c411f2eb58d7014a4c2a7388629d9884
+        ports: ['13000:6379']
+      redis-queue:
+        image: redis@sha256:a0a81b2b7b0cd25bb16c85e6f62dbd00c411f2eb58d7014a4c2a7388629d9884
+        ports: ['11000:6379']
+    steps:
+      - name: Checkout app
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          path: app-source
+          persist-credentials: false
+
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.14.8'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24.21.0'
+      - name: Prepare pinned bench and fresh site
+        env:
+          BENCH_DISABLE_UV: '1'
+          PIP_DEFAULT_TIMEOUT: '120'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mariadb-client libmariadb-dev pkg-config
+          npm install --global yarn@1.22.22
+          python -m pip install frappe-bench==5.31.0
+          bench init --skip-redis-config-generation --skip-assets --frappe-branch v16.51.1 "$RUNNER_TEMP/ci-bench"
+          cd "$RUNNER_TEMP/ci-bench"
+          test "$(git -C apps/frappe rev-parse HEAD)" = "2871914b69b6e14a4b023d9b7cc52dc3e269cc1b"
+          bench set-config -g db_host 127.0.0.1
+          bench set-config -g redis_cache redis://127.0.0.1:13000
+          bench set-config -g redis_queue redis://127.0.0.1:11000
+          bench set-config -g redis_socketio redis://127.0.0.1:11000
+          bench new-site ci-admin.localhost --db-root-password ci-only --admin-password ci-only --mariadb-user-host-login-scope=%
+          bench get-app --skip-assets erp_control "$GITHUB_WORKSPACE/app-source"
+      - name: Install and run Frappe tests
+        env:
+          CI_BENCH_DIR: ${{ runner.temp }}/ci-bench
+        run: bash app-source/ci/check.sh ci-admin.localhost

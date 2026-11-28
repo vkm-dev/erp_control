@@ -1,0 +1,346 @@
+{
+ "actions": [],
+ "allow_bulk_edit": 1,
+ "allow_rename": 1,
+ "autoname": "field:slug",
+ "creation": "2026-11-26 16:09:22.886975",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "shop_name",
+  "slug",
+  "site_name",
+  "status",
+  "cb1",
+  "product",
+  "plan",
+  "trial_ends",
+  "paid_until",
+  "paused_reason",
+  "needs_apply",
+  "sec_owner",
+  "owner_name",
+  "owner_phone",
+  "owner_email",
+  "cb2",
+  "city",
+  "source",
+  "pod",
+  "sec_shop",
+  "abbr",
+  "mandi_tax_percent",
+  "sells",
+  "cb3",
+  "two_step",
+  "sec_features",
+  "feature_overrides",
+  "notes",
+  "sec_health",
+  "provisioned",
+  "users_count",
+  "bills_this_month",
+  "db_size_mb",
+  "cb4",
+  "last_sign_in",
+  "last_backup",
+  "health_checked",
+  "last_error"
+ ],
+ "fields": [
+  {
+   "bold": 1,
+   "fieldname": "shop_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Shop name",
+   "reqd": 1
+  },
+  {
+   "description": "Shop opens at NAME.deskanion.com. Cannot be changed later.",
+   "fieldname": "slug",
+   "fieldtype": "Data",
+   "label": "Address name",
+   "reqd": 1,
+   "set_only_once": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "site_name",
+   "fieldtype": "Data",
+   "label": "Shop address",
+   "read_only": 1
+  },
+  {
+   "default": "trial",
+   "description": "Changed by the actions (Pause, Resume, Close) and by payments, not by hand.",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Status",
+   "options": "trial\nactive\ngrace\npaused\nclosed",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "cb1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Mandi",
+   "fieldname": "product",
+   "fieldtype": "Select",
+   "label": "Product",
+   "options": "Mandi",
+   "reqd": 1,
+   "set_only_once": 1
+  },
+  {
+   "fieldname": "plan",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Plan",
+   "options": "Tenant Plan",
+   "reqd": 1
+  },
+  {
+   "fieldname": "trial_ends",
+   "fieldtype": "Date",
+   "label": "Free trial ends",
+   "in_list_view": 1,
+   "description": "Move this date to give more free days."
+  },
+  {
+   "fieldname": "paid_until",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Paid until",
+   "read_only": 1,
+   "description": "Set by payments (Record payment)."
+  },
+  {
+   "fieldname": "paused_reason",
+   "fieldtype": "Select",
+   "label": "Paused because",
+   "options": "\nmanual\nunpaid",
+   "read_only": 1,
+   "depends_on": "eval:doc.status=='paused'"
+  },
+  {
+   "default": "0",
+   "fieldname": "needs_apply",
+   "fieldtype": "Check",
+   "label": "Changes waiting to be sent to the shop",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sec_owner",
+   "fieldtype": "Section Break",
+   "label": "Owner"
+  },
+  {
+   "fieldname": "owner_name",
+   "fieldtype": "Data",
+   "label": "Owner name"
+  },
+  {
+   "fieldname": "owner_phone",
+   "fieldtype": "Data",
+   "label": "Owner phone",
+   "options": "Phone"
+  },
+  {
+   "fieldname": "owner_email",
+   "fieldtype": "Data",
+   "label": "Owner email",
+   "options": "Email"
+  },
+  {
+   "fieldname": "cb2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "city",
+   "fieldtype": "Data",
+   "label": "City",
+   "in_standard_filter": 1
+  },
+  {
+   "default": "Admin",
+   "fieldname": "source",
+   "fieldtype": "Select",
+   "label": "Made by",
+   "options": "Admin\nSelf sign-up",
+   "read_only": 1
+  },
+  {
+   "default": "pod-1",
+   "fieldname": "pod",
+   "fieldtype": "Data",
+   "label": "Server (pod)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sec_shop",
+   "fieldtype": "Section Break",
+   "label": "Shop settings"
+  },
+  {
+   "fieldname": "abbr",
+   "fieldtype": "Data",
+   "label": "Short code for accounts (2-6 capitals)",
+   "reqd": 1,
+   "set_only_once": 1
+  },
+  {
+   "default": "6",
+   "fieldname": "mandi_tax_percent",
+   "fieldtype": "Float",
+   "label": "Starting mandi tax %",
+   "precision": "2",
+   "read_only_depends_on": "eval:doc.provisioned",
+   "description": "Starting rate for a new shop. After the shop is made, the Owner changes it in Shop settings (it is not sent again)."
+  },
+  {
+   "default": "Vegetables and fruits",
+   "fieldname": "sells",
+   "fieldtype": "Select",
+   "label": "Sells",
+   "options": "Vegetables and fruits\nVegetables only\nFruits only",
+   "description": "Ready-made items the shop starts with. The other group starts switched off. After the shop is made, the Owner switches groups and items in Shop settings.",
+   "read_only_depends_on": "eval:doc.provisioned"
+  },
+  {
+   "fieldname": "cb3",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "1",
+   "fieldname": "two_step",
+   "fieldtype": "Check",
+   "label": "Two-step sign-in for Owner"
+  },
+  {
+   "description": "Leave empty to use the plan's features.",
+   "fieldname": "sec_features",
+   "fieldtype": "Section Break",
+   "label": "Feature changes for this shop only"
+  },
+  {
+   "fieldname": "feature_overrides",
+   "fieldtype": "Table",
+   "label": "Feature changes",
+   "options": "Tenant Feature"
+  },
+  {
+   "fieldname": "notes",
+   "fieldtype": "Small Text",
+   "label": "Notes"
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "sec_health",
+   "fieldtype": "Section Break",
+   "label": "Health (filled in by the system)"
+  },
+  {
+   "default": "0",
+   "fieldname": "provisioned",
+   "fieldtype": "Check",
+   "label": "Shop created",
+   "read_only": 1
+  },
+  {
+   "fieldname": "users_count",
+   "fieldtype": "Int",
+   "label": "Staff users",
+   "read_only": 1
+  },
+  {
+   "fieldname": "bills_this_month",
+   "fieldtype": "Int",
+   "label": "Bills this month",
+   "read_only": 1
+  },
+  {
+   "fieldname": "db_size_mb",
+   "fieldtype": "Float",
+   "label": "Database size (MB)",
+   "precision": "1",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cb4",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "last_sign_in",
+   "fieldtype": "Datetime",
+   "label": "Last staff sign-in",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_backup",
+   "fieldtype": "Datetime",
+   "label": "Last backup",
+   "read_only": 1
+  },
+  {
+   "fieldname": "health_checked",
+   "fieldtype": "Datetime",
+   "label": "Checked at",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_error",
+   "fieldtype": "Small Text",
+   "label": "Last problem",
+   "read_only": 1
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 0,
+ "links": [
+  {
+   "group": "History",
+   "link_doctype": "Tenant Action",
+   "link_fieldname": "tenant"
+  },
+  {
+   "group": "History",
+   "link_doctype": "Tenant Payment",
+   "link_fieldname": "tenant"
+  }
+ ],
+ "modified": "2026-11-27 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Erp Control",
+ "name": "Tenant",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "search_fields": "shop_name,owner_phone,city",
+ "show_title_field_in_link": 1,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "shop_name",
+ "track_changes": 1
+}

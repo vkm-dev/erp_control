@@ -1,0 +1,86 @@
+"""A client shop (ADR-053). Tenant records only: never shop data."""
+
+import re
+from decimal import Decimal, InvalidOperation
+
+import frappe
+from frappe import _
+from frappe.model.document import Document
+from frappe.utils import add_days, getdate, today
+
+from erp_control import rules
+
+
+def settings():
+    return frappe.get_cached_doc("Control Settings")
+
+
+def shop_site(slug):
+    """The shop's address. The staging server (site config erp_control_staging, set by
+    erp.sh admin-site) puts stg- in front, so staging never takes a production address."""
+    return rules.site_name(slug, settings().domain, staging=bool(frappe.conf.get("erp_control_staging")))
+
+
+def duplicate_features(rows):
+    seen, dupes = set(), set()
+    for row in rows or ():
+        (dupes if row.feature in seen else seen).add(row.feature)
+    return sorted(dupes)
+
+
+class Tenant(Document):
+    def autoname(self):
+        # The record name is the address name; clean it before Frappe names the record (naming runs
+        # before validate).
+        self.slug = (self.slug or "").strip().lower()
+        self.name = self.slug
+
+    def validate(self):
+        self.slug = (self.slug or "").strip().lower()
+        problem = rules.slug_problem(self.slug)
+        if problem:
+            frappe.throw(_(problem), title=_("Address name"))
+        self.abbr = (self.abbr or "").strip().upper()
+        if not re.fullmatch(r"[A-Z0-9]{2,6}", self.abbr):
+            frappe.throw(_("Short code: 2 to 6 capital letters or digits, e.g. SM."), title=_("Short code"))
+        if not (self.provisioned and self.site_name):  # a created shop keeps its address
+            self.site_name = shop_site(self.slug)
+        plan = frappe.get_cached_doc("Tenant Plan", self.plan)
+        if not plan.enabled and self.has_value_changed("plan"):
+            frappe.throw(_("Plan {0} can no longer be chosen.").format(self.plan))
+        if plan.product != self.product:
+            frappe.throw(_("Plan {0} is for {1}, not {2}.").format(self.plan, plan.product, self.product))
+        if self.status == "trial" and not self.trial_ends:
+            self.trial_ends = add_days(today(), int(settings().trial_days or 30))
+        try:
+            tax = Decimal(str(self.mandi_tax_percent or 0))
+        except InvalidOperation:
+            tax = Decimal(-1)
+        if not Decimal(0) <= tax <= Decimal(100):
+            frappe.throw(_("Mandi tax must be between 0 and 100 %."))
+        unpaid_pause = self.status == "paused" and self.paused_reason == "unpaid"
+        if not self.is_new() and self.has_value_changed("trial_ends") and (self.status in ("trial", "grace") or unpaid_pause):
+            # A moved trial end takes effect at once (more free days can lift a pause for non-payment).
+            self.status = rules.status_on(today(), self.trial_ends, self.paid_until, int(settings().grace_days or 0))
+            self.paused_reason = "unpaid" if self.status == "paused" else None
+        dupes = duplicate_features(self.feature_overrides)
+        if dupes:
+            frappe.throw(_("Each feature only once: {0}").format(", ".join(dupes)))
+
+    def on_update(self):
+        if self.provisioned:
+            self.db_set("needs_apply", 1, update_modified=False)  # sent by "Send changes" or the nightly job
+
+    def on_trash(self):
+        frappe.throw(_("A shop is never deleted from here. Set its status to closed instead."), frappe.PermissionError)
+
+    # ---- what the shop gets (used by the operations engine, T-070 step 3) ----
+    def resolved_features(self):
+        plan = frappe.get_cached_doc("Tenant Plan", self.plan)
+        return rules.resolve_features([r.as_dict() for r in plan.features], [r.as_dict() for r in self.feature_overrides])
+
+    def tenant_record(self):
+        plan = frappe.get_cached_doc("Tenant Plan", self.plan)
+        return rules.tenant_record(self.slug, self.plan, self.status, trial_ends=self.trial_ends, paid_until=self.paid_until,
+                                   max_users=plan.max_users, max_bills_month=plan.max_bills_month,
+                                   support=settings().support_contact)

@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Frappe build output and translations cache
+erp_core/public/dist/
+*.comp.js
+.wnf-lang-status
+
+# Node
+node_modules/
+
+# Logs and local evidence
+*.log
+
+# Secrets
+.env
+.env.*
+*.pem
+*.key
+site_config.json
+
+# OS / editor
+.DS_Store
+*.swp
+*~
+.vscode/
+.idea/

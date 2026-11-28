@@ -1,0 +1,102 @@
+{
+ "charts": [],
+ "content": "[{\"id\": \"blk1\", \"type\": \"header\", \"data\": {\"text\": \"\\u003cspan class=\\\"h4\\\"\\u003e\\u003cb\\u003eNeeds attention\\u003c/b\\u003e\\u003c/span\\u003e\", \"col\": 12}}, {\"id\": \"blk2\", \"type\": \"paragraph\", \"data\": {\"text\": \"\\u003cspan class=\\\"text-muted\\\"\\u003eShops to call: payment due, paused, trials that ended unpaid, and sign-ups still on their free trial.\\u003c/span\\u003e\", \"col\": 12}}, {\"id\": \"blk3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Payment due\", \"col\": 3}}, {\"id\": \"blk4\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Paused\", \"col\": 3}}, {\"id\": \"blk5\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Trials not paid\", \"col\": 3}}, {\"id\": \"blk6\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"New sign-ups\", \"col\": 3}}, {\"id\": \"blk7\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"blk8\", \"type\": \"header\", \"data\": {\"text\": \"\\u003cspan class=\\\"h4\\\"\\u003e\\u003cb\\u003eDaily work\\u003c/b\\u003e\\u003c/span\\u003e\", \"col\": 12}}, {\"id\": \"blk9\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Clients\", \"col\": 3}}, {\"id\": \"blk10\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Payments\", \"col\": 3}}, {\"id\": \"blk11\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Action log\", \"col\": 3}}, {\"id\": \"blk12\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"blk13\", \"type\": \"header\", \"data\": {\"text\": \"\\u003cspan class=\\\"h4\\\"\\u003e\\u003cb\\u003eSetup\\u003c/b\\u003e\\u003c/span\\u003e\", \"col\": 12}}, {\"id\": \"blk14\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Plans\", \"col\": 3}}, {\"id\": \"blk15\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Settings\", \"col\": 3}}]",
+ "creation": "2026-11-26 22:01:35.438554",
+ "custom_blocks": [],
+ "docstatus": 0,
+ "doctype": "Workspace",
+ "hide_custom": 0,
+ "icon": "organization",
+ "idx": 0,
+ "indicator_color": "green",
+ "is_hidden": 0,
+ "label": "Shops",
+ "link_type": "DocType",
+ "links": [],
+ "modified": "2026-11-26 23:34:47.032325",
+ "modified_by": "Administrator",
+ "module": "Erp Control",
+ "name": "Shops",
+ "number_cards": [],
+ "owner": "Administrator",
+ "public": 1,
+ "quick_lists": [],
+ "roles": [
+  {
+   "role": "System Manager"
+  }
+ ],
+ "sequence_id": 1.0,
+ "shortcuts": [
+  {
+   "color": "Orange",
+   "doc_view": "List",
+   "label": "Payment due",
+   "link_to": "Tenant",
+   "stats_filter": "[[\"Tenant\", \"status\", \"=\", \"grace\"]]",
+   "type": "DocType"
+  },
+  {
+   "color": "Red",
+   "doc_view": "List",
+   "label": "Paused",
+   "link_to": "Tenant",
+   "stats_filter": "[[\"Tenant\", \"status\", \"=\", \"paused\"]]",
+   "type": "DocType"
+  },
+  {
+   "color": "Grey",
+   "doc_view": "List",
+   "label": "Trials not paid",
+   "link_to": "Tenant",
+   "stats_filter": "[[\"Tenant\", \"status\", \"in\", [\"grace\", \"paused\", \"closed\"]], [\"Tenant\", \"paid_until\", \"is\", \"not set\"]]",
+   "type": "DocType"
+  },
+  {
+   "color": "Blue",
+   "doc_view": "List",
+   "label": "New sign-ups",
+   "link_to": "Tenant",
+   "stats_filter": "[[\"Tenant\", \"source\", \"=\", \"Self sign-up\"], [\"Tenant\", \"status\", \"=\", \"trial\"]]",
+   "type": "DocType"
+  },
+  {
+   "color": "Grey",
+   "doc_view": "List",
+   "label": "Clients",
+   "link_to": "Tenant",
+   "type": "DocType"
+  },
+  {
+   "color": "Green",
+   "doc_view": "List",
+   "label": "Payments",
+   "link_to": "Tenant Payment",
+   "type": "DocType"
+  },
+  {
+   "color": "Grey",
+   "doc_view": "List",
+   "label": "Action log",
+   "link_to": "Tenant Action",
+   "type": "DocType"
+  },
+  {
+   "color": "Grey",
+   "doc_view": "List",
+   "label": "Plans",
+   "link_to": "Tenant Plan",
+   "type": "DocType"
+  },
+  {
+   "color": "Grey",
+   "doc_view": "",
+   "label": "Settings",
+   "link_to": "Control Settings",
+   "type": "DocType"
+  }
+ ],
+ "standard": 1,
+ "title": "Shops",
+ "type": "Workspace"
+}

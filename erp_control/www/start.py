@@ -1,0 +1,18 @@
+"""Public free-trial sign-up page (T-070 step 6): /start on the admin site. Logic in erp_control/signup.py."""
+
+import frappe
+
+no_cache = 1
+
+
+def get_context(context):
+    s = frappe.get_cached_doc("Control Settings")
+    context.no_cache = 1
+    context.title = "Start your free trial"
+    context.open = bool(s.allow_self_signup and s.signup_plan)
+    context.trial_days = int(s.trial_days or 30)
+    context.domain = s.domain
+    context.support = s.support_contact or ""
+    # The bot check is skipped only on the laptop (domain localhost).
+    context.turnstile_key = s.turnstile_site_key if s.domain != "localhost" else ""
+    return context

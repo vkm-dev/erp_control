@@ -1,0 +1,139 @@
+{% extends "templates/web.html" %}
+
+{% block title %}{{ _("Start your free trial") }}{% endblock %}
+
+{% block head_include %}
+{% if turnstile_key %}<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>{% endif %}
+<style>
+	.signup { max-width: 30rem; margin: 2rem auto; padding: 0 1rem; }
+	.signup h1 { font-size: 1.6rem; margin-bottom: .25rem; }
+	.signup .lead { color: var(--text-muted); margin-bottom: 1.5rem; }
+	.signup label { display: block; font-weight: 600; margin: 1rem 0 .3rem; }
+	.signup input, .signup select { width: 100%; font-size: 1.1rem; padding: .7rem .8rem; border-radius: .6rem;
+		border: 1px solid var(--border-color); background: var(--control-bg); }
+	.signup input:focus, .signup select:focus { outline: none; box-shadow: 0 0 0 3px var(--primary-light, rgba(0,0,0,.08)); }
+	.signup .hint { color: var(--text-muted); font-size: .9rem; margin-top: .25rem; }
+	.signup button { width: 100%; font-size: 1.1rem; padding: .8rem; margin-top: 1.5rem; border-radius: .6rem; }
+	.signup .problem { color: var(--red-600, #c0392b); margin-top: 1rem; min-height: 1.5rem; }
+	.signup .code { letter-spacing: .4rem; text-align: center; font-size: 1.6rem; }
+	.signup [hidden] { display: none; }
+</style>
+{% endblock %}
+
+{% block page_content %}
+<div class="signup">
+	{% if not open %}
+	<h1>{{ _("Free trials are not open right now") }}</h1>
+	<p class="lead">{{ _("Please call us to start.") }} {{ support }}</p>
+	{% else %}
+	<form id="details" novalidate>
+		<h1>{{ _("Start your free trial") }}</h1>
+		<p class="lead">{{ _("{0} days free. No payment now.").format(trial_days) }}</p>
+		<label for="shop_name">{{ _("Shop name") }}</label>
+		<input id="shop_name" name="shop_name" required maxlength="80" autocomplete="organization">
+		<label for="owner_name">{{ _("Your name") }}</label>
+		<input id="owner_name" name="owner_name" required maxlength="80" autocomplete="name">
+		<label for="phone">{{ _("Mobile number") }}</label>
+		<input id="phone" name="phone" required inputmode="tel" maxlength="14" autocomplete="tel">
+		<label for="email">{{ _("Email") }}</label>
+		<input id="email" name="email" type="email" required maxlength="120" autocomplete="email">
+		<div class="hint">{{ _("We send a 6-digit code here.") }}</div>
+		<label for="city">{{ _("City") }}</label>
+		<input id="city" name="city" required maxlength="80" autocomplete="address-level2">
+		<label for="sells">{{ _("What do you sell?") }}</label>
+		<select id="sells" name="sells">
+			<option value="Vegetables and fruits">{{ _("Vegetables and fruits") }}</option>
+			<option value="Vegetables only">{{ _("Vegetables only") }}</option>
+			<option value="Fruits only">{{ _("Fruits only") }}</option>
+		</select>
+		<div class="hint">{{ _("Your shop starts with these items ready. You can change it later.") }}</div>
+		<label for="slug">{{ _("Shop address (optional)") }}</label>
+		<input id="slug" name="slug" maxlength="40" autocapitalize="none" spellcheck="false">
+		<div class="hint" id="address-hint">{{ _("Your shop opens at NAME.{0}").format(domain) }}</div>
+		{% if turnstile_key %}<div class="cf-turnstile" data-sitekey="{{ turnstile_key }}" style="margin-top:1rem"></div>{% endif %}
+		<button class="btn btn-primary" type="submit">{{ _("Send me the code") }}</button>
+		<div class="problem" role="alert"></div>
+	</form>
+
+	<form id="code-form" hidden novalidate>
+		<h1>{{ _("Enter the code") }}</h1>
+		<p class="lead" id="code-lead"></p>
+		<label for="code">{{ _("6-digit code") }}</label>
+		<input id="code" class="code" name="code" required inputmode="numeric" maxlength="6" autocomplete="one-time-code">
+		<button class="btn btn-primary" type="submit">{{ _("Start my free trial") }}</button>
+		<div class="problem" role="alert"></div>
+	</form>
+
+	<div id="done" hidden>
+		<h1>{{ _("Your shop is being made") }}</h1>
+		<p class="lead" id="done-lead"></p>
+		<p>{{ _("We will call you within one working day with your sign-in details.") }} {{ support }}</p>
+	</div>
+	{% endif %}
+</div>
+{% endblock %}
+
+{% block script %}
+<script>
+(() => {
+	const details = document.getElementById("details");
+	if (!details) return;
+	const codeForm = document.getElementById("code-form");
+	let request = null;
+
+	async function post(method, data) {
+		const headers = { "Content-Type": "application/json", Accept: "application/json" };
+		if (window.frappe && frappe.csrf_token) headers["X-Frappe-CSRF-Token"] = frappe.csrf_token;
+		const r = await fetch("/api/method/erp_control.signup." + method, { method: "POST", headers, body: JSON.stringify(data) });
+		const body = await r.json().catch(() => ({}));
+		if (r.ok) return body.message;
+		let text = "{{ _('Something went wrong. Please try again.') }}";
+		try { text = JSON.parse(JSON.parse(body._server_messages)[0]).message; } catch (e) {}
+		throw new Error(text);
+	}
+
+	function busy(form, on) {
+		form.querySelector("button").disabled = on;
+		if (on) form.querySelector(".problem").textContent = "";
+	}
+
+	details.addEventListener("submit", async (e) => {
+		e.preventDefault();
+		busy(details, true);
+		const data = Object.fromEntries(new FormData(details));
+		data.turnstile = data["cf-turnstile-response"] || "";
+		delete data["cf-turnstile-response"];
+		try {
+			const r = await post("request_code", data);
+			request = r.request;
+			document.getElementById("code-lead").textContent =
+				"{{ _('We sent a code to') }} " + data.email + ". {{ _('It works for') }} " + r.minutes + " {{ _('minutes') }}.";
+			details.hidden = true;
+			codeForm.hidden = false;
+			document.getElementById("code").focus();
+		} catch (err) {
+			details.querySelector(".problem").textContent = err.message;
+			if (window.turnstile) turnstile.reset();
+		} finally {
+			busy(details, false);
+		}
+	});
+
+	codeForm.addEventListener("submit", async (e) => {
+		e.preventDefault();
+		busy(codeForm, true);
+		try {
+			const r = await post("confirm", { request, code: document.getElementById("code").value });
+			document.getElementById("done-lead").textContent =
+				"{{ _('Your shop address:') }} " + r.address + ". {{ _('Free until') }} " + r.trial_ends + ".";
+			codeForm.hidden = true;
+			document.getElementById("done").hidden = false;
+		} catch (err) {
+			codeForm.querySelector(".problem").textContent = err.message;
+		} finally {
+			busy(codeForm, false);
+		}
+	});
+})();
+</script>
+{% endblock %}
