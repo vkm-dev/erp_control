@@ -11,9 +11,24 @@ undoes a failure only after asking at a keyboard, and the panel has none: a half
 behind, and Create then refused it for ever as "not made by this panel" (audit 2026-11-27).
 """
 
+import json
 import os
 import sys
 import traceback
+
+
+def ensure_encryption_key(site):
+    """Give the site its encryption key at once. Frappe makes it only on the first encrypted value; on a
+    server the web process and a worker can then each make a DIFFERENT key at the same moment, and a
+    saved password becomes unreadable ("Failed to decrypt key", staging 2026-11-29). Never replaces a key."""
+    path = os.path.join(site, "site_config.json")
+    with open(path) as stream:
+        if json.load(stream).get("encryption_key"):
+            return False
+    from cryptography.fernet import Fernet
+    from frappe.installer import update_site_config
+    update_site_config("encryption_key", Fernet.generate_key().decode(), site_config_path=path)
+    return True
 
 
 def main(site, apps):
@@ -34,6 +49,7 @@ def main(site, apps):
     try:
         _new_site(None, site, db_root_password=root, admin_password=admin, install_apps=list(apps),
                   db_type="mariadb", rollback_callback=undo, mariadb_user_host_login_scope="%")
+        ensure_encryption_key(site)
     except BaseException:  # also SystemExit from inside the installer
         traceback.print_exc()
         try:

@@ -5,6 +5,8 @@ Run: bash deploy/dev.sh test admin.localhost erp_control --module erp_control.te
 """
 
 import importlib.util
+import json
+import os
 import unittest
 from unittest import mock
 
@@ -413,3 +415,29 @@ class TestShopApplyTwoStep(IntegrationTestCase):
                 mock.patch("erp_mandi.shop_setup.set_owner_email"):
             shop_runner._apply({"tenant": {}, "config": {}, "two_step": 0})
         set_value.assert_called_once_with("System Settings", "enable_two_factor_auth", 0)
+
+
+class TestEncryptionKeyAtCreation(unittest.TestCase):
+    """Audit 2026-11-29: Frappe makes the key lazily; two processes made two keys on staging."""
+
+    def _site(self, conf):
+        import tempfile
+        root = tempfile.mkdtemp()
+        os.makedirs(os.path.join(root, "x.localhost"))
+        with open(os.path.join(root, "x.localhost", "site_config.json"), "w") as f:
+            json.dump(conf, f)
+        return root
+
+    def test_key_added_when_missing_and_never_replaced(self):
+        from erp_control.site_maker import ensure_encryption_key
+        root = self._site({"db_name": "x"})
+        cwd = os.getcwd()
+        try:
+            os.chdir(root)
+            self.assertTrue(ensure_encryption_key("x.localhost"))
+            key = json.load(open("x.localhost/site_config.json"))["encryption_key"]
+            self.assertEqual(len(key), 44)  # a Fernet key
+            self.assertFalse(ensure_encryption_key("x.localhost"))
+            self.assertEqual(json.load(open("x.localhost/site_config.json"))["encryption_key"], key)
+        finally:
+            os.chdir(cwd)
