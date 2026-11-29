@@ -217,10 +217,11 @@
    "fieldtype": "Column Break"
   },
   {
-   "default": "1",
+   "default": "0",
    "fieldname": "two_step",
    "fieldtype": "Check",
-   "label": "Two-step sign-in for Owner"
+   "label": "Two-step sign-in for Owner",
+   "description": "Off by default (ADR-056). Tick to make the Owner type a phone-app code at sign-in; needs the owner email and server email."
   },
   {
    "description": "Leave empty to use the plan's features.",
@@ -314,7 +315,7 @@
    "link_fieldname": "tenant"
   }
  ],
- "modified": "2026-11-27 12:00:00.000000",
+ "modified": "2026-11-29 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Erp Control",
  "name": "Tenant",
