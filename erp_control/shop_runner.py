@@ -59,9 +59,12 @@ def _apply(args):
         except ValueError as error:
             skipped = f"Owner email not used: {error}"
     two_step = 1 if args.get("two_step") else 0
-    if two_step:
-        # Two-step emails the Owner a code / QR at sign-in. Switching it on without a real Owner email
-        # or a way to send mail would lock the Owner out (audit 2026-11-28).
+    current = 1 if frappe.db.get_single_value("System Settings", "enable_two_factor_auth") else 0
+    if two_step and not current:
+        # Two-step emails the Owner a code / QR at its first sign-in. Switching it ON without a real
+        # Owner email or a way to send mail would lock the Owner out (audit 2026-11-28). Two-step that
+        # is already on is never switched off here: an Owner using an authenticator app needs no
+        # email, and a broken mail setting must not quietly weaken sign-in (ADR-046).
         owner = owner_user(frappe.local.site) or ""
         if not owner or owner.endswith(PLACEHOLDER_DOMAIN):
             skipped = skipped or "no real Owner email (add it on the client and send changes again)"
@@ -69,7 +72,7 @@ def _apply(args):
         elif not can_send_email():
             skipped = "this server cannot send email yet (server.env SMTP_*, then erp.sh deploy)"
             two_step = 0
-    if frappe.db.get_single_value("System Settings", "enable_two_factor_auth") != two_step:
+    if current != two_step:
         frappe.db.set_single_value("System Settings", "enable_two_factor_auth", two_step)
         changed.append("two_step")
     frappe.db.commit()

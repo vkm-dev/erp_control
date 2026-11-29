@@ -392,5 +392,24 @@ class TestShopApplyTwoStep(IntegrationTestCase):
         out, set_value = self._apply("r@x.example.com", False)
         self.assertIn("cannot send email", out["two_step_skipped"])
         set_value.assert_not_called()  # stays off (was off)
-        out, _ = self._apply("owner@x.example.invalid", True, current=1)
+        out, _ = self._apply("owner@x.example.invalid", True)
         self.assertIn("no real Owner email", out["two_step_skipped"])
+
+    @NEEDS_MANDI
+    def test_two_step_already_on_is_never_switched_off_by_missing_mail(self):
+        # Audit 2026-11-29: an emptied SMTP_* or a placeholder must not quietly weaken sign-in.
+        for owner, can_mail in (("r@x.example.com", False), ("owner@x.example.invalid", True)):
+            out, set_value = self._apply(owner, can_mail, current=1)
+            self.assertIsNone(out["two_step_skipped"])
+            set_value.assert_not_called()  # stays on
+
+    @NEEDS_MANDI
+    def test_panel_can_still_switch_two_step_off(self):
+        from erp_control import shop_runner
+        with mock.patch("frappe.installer.update_site_config"), mock.patch.object(frappe.db, "commit"), \
+                mock.patch.object(frappe, "clear_cache"), \
+                mock.patch.object(frappe.db, "get_single_value", return_value=1), \
+                mock.patch.object(frappe.db, "set_single_value") as set_value, \
+                mock.patch("erp_mandi.shop_setup.set_owner_email"):
+            shop_runner._apply({"tenant": {}, "config": {}, "two_step": 0})
+        set_value.assert_called_once_with("System Settings", "enable_two_factor_auth", 0)
