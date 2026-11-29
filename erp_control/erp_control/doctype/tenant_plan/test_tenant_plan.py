@@ -1,4 +1,4 @@
-# Copyright (c) 2026, Aranyam ERP and Contributors
+# Copyright (c) 2026, Deskanion ERP and Contributors
 # See license.txt
 
 # import frappe

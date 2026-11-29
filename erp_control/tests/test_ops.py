@@ -163,6 +163,16 @@ class TestRun(ControlCase):
         self.assertEqual(args["two_step"], 0)
         self.assertIn("Khata book entry", details["features_on"])
 
+    def test_apply_sends_owner_email_and_says_when_two_step_is_held_back(self):
+        # Audit 2026-11-28: two-step without a real Owner email or outgoing mail locks the Owner out.
+        t = tenant(two_step=1, owner_email="ramesh@t070.example.invalid").insert()
+        reply = {"changed": [], "two_step_skipped": "this server cannot send email yet"}
+        with mock.patch.object(ops, "shop", return_value=reply) as shop:
+            message, details = ops._apply(t)
+        self.assertEqual(shop.call_args.kwargs["owner_email"], "ramesh@t070.example.invalid")
+        self.assertIn("Two-step sign-in NOT switched on: this server cannot send email yet", message)
+        self.assertEqual(details["two_step_skipped"], "this server cannot send email yet")
+
     def test_resume_status(self):
         day = today()
         self.assertEqual(rules.status_after_resume(None, add_days(day, 5), day), "active")
@@ -353,3 +363,34 @@ class TestAdminPassword(ControlCase):
             ops._create(t)
         self.assertIn((t.site_name, "drain_jobs", None), calls)
         self.assertFalse(any(c.args and c.args[0] == "worker" for c in bench.call_args_list))
+
+
+class TestShopApplyTwoStep(IntegrationTestCase):
+    """Inside the shop (shop_runner._apply): two-step is switched on only when the Owner has a real
+    email AND the server can send mail (audit 2026-11-28). Config writes and commits are mocked."""
+
+    def _apply(self, owner, can_mail, current=0):
+        from erp_control import shop_runner
+        with mock.patch("frappe.installer.update_site_config"), mock.patch.object(frappe.db, "commit"), \
+                mock.patch.object(frappe, "clear_cache"), \
+                mock.patch.object(frappe.db, "get_single_value", return_value=current), \
+                mock.patch.object(frappe.db, "set_single_value") as set_value, \
+                mock.patch("erp_mandi.shop_setup.owner_user", return_value=owner), \
+                mock.patch("erp_mandi.shop_setup.set_owner_email"), \
+                mock.patch("erp_mandi.shop_setup.can_send_email", return_value=can_mail):
+            out = shop_runner._apply({"tenant": {}, "config": {}, "two_step": 1, "owner_email": "r@x.example.com"})
+        return out, set_value
+
+    @NEEDS_MANDI
+    def test_on_only_with_real_owner_email_and_mail(self):
+        out, set_value = self._apply("r@x.example.com", True)
+        self.assertIsNone(out["two_step_skipped"])
+        set_value.assert_called_once_with("System Settings", "enable_two_factor_auth", 1)
+
+    @NEEDS_MANDI
+    def test_held_back_without_mail_or_with_placeholder(self):
+        out, set_value = self._apply("r@x.example.com", False)
+        self.assertIn("cannot send email", out["two_step_skipped"])
+        set_value.assert_not_called()  # stays off (was off)
+        out, _ = self._apply("owner@x.example.invalid", True, current=1)
+        self.assertIn("no real Owner email", out["two_step_skipped"])

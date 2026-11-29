@@ -217,6 +217,13 @@ def _create(t):
     steps.append("Mandi screens")
     shop(site, "enable", mandi_tax_percent=t.mandi_tax_percent, sells=rules.sells_key(t.sells))
     steps.append("Mandi features and 5 users")
+    if t.owner_email:
+        # Before the passwords, so the sign-in details show the Owner's real email (audit 2026-11-28).
+        try:
+            owner = shop(site, "owner_email", email=t.owner_email)["owner"]
+            steps.append(f"Owner signs in as {owner}")
+        except StepFailed as error:  # e.g. the email already used by another user: shop still made
+            steps.append(f"Owner email not used ({str(error)[-160:]})")
     if not get_decrypted_password("Tenant", t.name, LOGINS_FIELD, raise_exception=False):
         set_encrypted_password("Tenant", t.name, json.dumps(shop(site, "passwords")["lines"]), LOGINS_FIELD)
         steps.append("sign-in passwords made (see 'Show sign-in details')")
@@ -232,10 +239,14 @@ def _create(t):
 def _apply(t):
     t.db_set("needs_apply", 0, update_modified=False)  # cleared first: a change during the send sets it again
     features = t.resolved_features()
-    result = shop(t.site_name, "apply", tenant=t.tenant_record(), config=rules.config_for_features(features), two_step=t.two_step)
+    result = shop(t.site_name, "apply", tenant=t.tenant_record(), config=rules.config_for_features(features),
+                  two_step=t.two_step, owner_email=t.owner_email)
     on = [rules.FEATURES[k][0] for k, v in features.items() if v]
-    return ("Plan, features and sign-in settings sent to the shop; they take effect within a minute.",
-            {"status": t.status, "features_on": on, "changed": result["changed"]})
+    words = "Plan, features and sign-in settings sent to the shop; they take effect within a minute."
+    if result.get("two_step_skipped"):
+        words += f" Two-step sign-in NOT switched on: {result['two_step_skipped']}."
+    return (words, {"status": t.status, "features_on": on, "changed": result["changed"],
+                    "two_step_skipped": result.get("two_step_skipped")})
 
 
 def _set_status(t, status, words, reason=None):

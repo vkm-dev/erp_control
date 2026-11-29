@@ -51,13 +51,41 @@ def _apply(args):
         if frappe.conf.get(key) != value:
             update_site_config(key, value)
             changed.append(key)
+    from erp_mandi.shop_setup import PLACEHOLDER_DOMAIN, can_send_email, owner_user, set_owner_email
+    skipped = None
+    if args.get("owner_email"):
+        try:  # placeholder only; never a real address. Pause/resume also run Apply: never fail it here
+            set_owner_email(frappe.local.site, args["owner_email"])
+        except ValueError as error:
+            skipped = f"Owner email not used: {error}"
     two_step = 1 if args.get("two_step") else 0
+    if two_step:
+        # Two-step emails the Owner a code / QR at sign-in. Switching it on without a real Owner email
+        # or a way to send mail would lock the Owner out (audit 2026-11-28).
+        owner = owner_user(frappe.local.site) or ""
+        if not owner or owner.endswith(PLACEHOLDER_DOMAIN):
+            skipped = skipped or "no real Owner email (add it on the client and send changes again)"
+            two_step = 0
+        elif not can_send_email():
+            skipped = "this server cannot send email yet (server.env SMTP_*, then erp.sh deploy)"
+            two_step = 0
     if frappe.db.get_single_value("System Settings", "enable_two_factor_auth") != two_step:
         frappe.db.set_single_value("System Settings", "enable_two_factor_auth", two_step)
         changed.append("two_step")
     frappe.db.commit()
     frappe.clear_cache()
-    return {"changed": changed}
+    return {"changed": changed, "two_step_skipped": skipped}
+
+
+def _owner_email(args):
+    import frappe
+    from erp_mandi.shop_setup import set_owner_email
+    try:
+        owner = set_owner_email(frappe.local.site, args.get("email"))
+    except ValueError as error:
+        raise RuntimeError(str(error)) from None
+    frappe.db.commit()
+    return {"owner": owner}
 
 
 def _health(args):
@@ -120,7 +148,7 @@ def _drain_jobs(args):
 
 
 COMMANDS = {"company": _company, "screens": _screens, "enable": _enable, "passwords": _passwords,
-            "apply": _apply, "health": _health, "mark": _mark, "drain_jobs": _drain_jobs,
+            "apply": _apply, "health": _health, "mark": _mark, "drain_jobs": _drain_jobs, "owner_email": _owner_email,
             "admin_password": _admin_password}
 
 

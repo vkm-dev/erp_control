@@ -3,7 +3,11 @@
 Run: bash deploy/dev.sh test admin.localhost erp_control
 """
 
+from unittest import mock
+
 import frappe
+
+from erp_control import rules
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, getdate, today
 
@@ -157,3 +161,20 @@ class TestPlanPaymentLog(ControlCase):
         s.allow_self_signup, s.signup_plan = 1, plan()
         s.turnstile_site_key, s.turnstile_secret = "0x-test-site-key", "0x-test-secret"
         s.save()
+
+
+class TestStartingPlan(ControlCase):
+    def test_free_trial_plan_only_when_the_panel_has_none(self):
+        # A fresh admin panel can make a shop at once (no hand-made plan needed); never overwrites.
+        from erp_control import setup
+        with mock.patch.object(frappe.db, "commit"):
+            if frappe.db.count("Tenant Plan"):
+                self.assertIsNone(setup.seed())  # plans exist: nothing added or changed
+                for name in frappe.get_all("Tenant Plan", pluck="name"):
+                    frappe.db.delete("Tenant Feature", {"parent": name})
+                frappe.db.delete("Tenant Plan")  # rolled back at the end of the test class
+            self.assertEqual(setup.seed(), setup.TRIAL_PLAN)
+        p = frappe.get_doc("Tenant Plan", setup.TRIAL_PLAN)
+        self.assertTrue(p.enabled and p.is_trial_plan)
+        self.assertEqual((p.max_users, p.max_bills_month), (0, 0))
+        self.assertEqual({r.feature for r in p.features if r.enabled}, set(rules.FEATURES))

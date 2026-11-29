@@ -1,7 +1,7 @@
 [project]
 name = "erp_control"
-description = "Aranyam ERP control plane: manage client shops (admin.deskanion.com)"
-authors = [{ name = "Aranyam ERP" }]
+description = "Deskanion ERP control plane: manage client shops (admin.deskanion.com)"
+authors = [{ name = "Deskanion ERP" }]
 requires-python = ">=3.14,<3.15"
 readme = "README.md"
 dynamic = ["version"]
