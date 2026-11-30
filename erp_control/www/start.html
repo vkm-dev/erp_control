@@ -1,5 +1,10 @@
 {% extends "templates/web.html" %}
 
+{% block favicon %}<link rel="icon" href="/assets/erp_control/images/mark.svg" type="image/svg+xml">{% endblock %}
+{# Public pages of the panel: no Frappe navbar ("Login") or "Built on Frappe" footer (T-079). #}
+{% block navbar %}{% endblock %}
+{% block footer %}{% endblock %}
+
 {% block title %}{{ _("Start your free trial") }}{% endblock %}
 
 {% block head_include %}
@@ -53,6 +58,7 @@
 		{% if turnstile_key %}<div class="cf-turnstile" data-sitekey="{{ turnstile_key }}" style="margin-top:1rem"></div>{% endif %}
 		<button class="btn btn-primary" type="submit">{{ _("Send me the code") }}</button>
 		<div class="problem" role="alert"></div>
+		<div class="hint">{{ _("How we look after your data:") }} <a href="/privacy">{{ _("Privacy notice") }}</a></div>
 	</form>
 
 	<form id="code-form" hidden novalidate>
