@@ -21,7 +21,7 @@ def plan(name="T070 Starter", **kw):
 
 
 def tenant(slug="t070-sharma", **kw):
-    return frappe.get_doc({"doctype": "Tenant", "shop_name": "Sharma Mandi", "slug": slug, "plan": plan(), "abbr": "SM", **kw})
+    return frappe.get_doc({"doctype": "Tenant", "shop_name": "Sharma Mandi", "slug": slug, "plan": plan(), **kw})  # short code made from the name (T-076)
 
 
 class ControlCase(IntegrationTestCase):
@@ -73,6 +73,8 @@ class TestTenant(ControlCase):
         with self.assertRaises(frappe.ValidationError):
             tenant(abbr="sharma mandi").insert()
         self.assertEqual(tenant(abbr="sm").insert().abbr, "SM")
+        with self.assertRaises(frappe.ValidationError):
+            tenant(slug="t070-taken", abbr="SM").insert()  # typed code of another shop
         with self.assertRaises(frappe.ValidationError):
             tenant(slug="t070-tax", mandi_tax_percent=101).insert()
         with self.assertRaises(frappe.ValidationError):
@@ -178,3 +180,29 @@ class TestStartingPlan(ControlCase):
         self.assertTrue(p.enabled and p.is_trial_plan)
         self.assertEqual((p.max_users, p.max_bills_month), (0, 0))
         self.assertEqual({r.feature for r in p.features if r.enabled}, set(rules.FEATURES))
+
+
+class TestShortCode(ControlCase):
+    """T-076 (Q-21): the short code is made from the shop name, unique, changeable until Create."""
+
+    def test_made_from_name_and_numbered_when_taken(self):
+        first = tenant(slug="t076-a").insert()
+        second = tenant(slug="t076-b").insert()
+        third = tenant(slug="t076-c", shop_name="Annapurna").insert()
+        self.assertEqual((first.abbr, second.abbr, third.abbr), ("SM", "SM2", "ANNA"))
+
+    def test_can_change_until_created_then_locked(self):
+        t = tenant(slug="t076-d").insert()
+        t.abbr = "shrm"
+        t.save()
+        self.assertEqual(t.abbr, "SHRM")
+        t.db_set("provisioned", 1)
+        t.reload()
+        t.abbr = "XY"
+        with self.assertRaises(frappe.ValidationError):
+            t.save()
+        t.reload()
+        t.mandi_tax_percent = 5  # other changes still save
+        t.save()
+        self.assertEqual(t.abbr, "SHRM")
+

@@ -3,8 +3,8 @@
 1. request_code(): the trader fills in the shop, passes the Cloudflare Turnstile bot check and gets a
    6-digit code by email. Nothing is created yet; the details wait in the cache for 15 minutes.
 2. confirm(): the right code (5 tries) makes the Tenant (source "Self sign-up", status trial, plan from
-   Control Settings) and queues "create". First sign-in details are handed over by the platform
-   owner (the page says "we will call you"), never emailed.
+   Control Settings) and queues "create". Create emails the Owner a set-password link (T-073);
+   a password is never emailed.
 
 Protection: on/off switch, bot check, per-IP rate limits, one trial per email and per phone, a daily
 cap, codes stored only as a salted hash, no different answer for "already registered" (no probing
@@ -62,11 +62,6 @@ def clean_phone(phone):
     if len(digits) == 12 and digits.startswith("91"):
         digits = digits[2:]
     return digits
-
-
-def abbr_for(shop_name):
-    letters = "".join(w[0] for w in re.findall(r"[A-Za-z0-9]+", shop_name or "")).upper()
-    return (letters if len(letters) >= 2 else (re.sub(r"[^A-Z0-9]", "", (shop_name or "").upper()) + "SH"))[:6] or "SH"
 
 
 def check_open():
@@ -265,7 +260,7 @@ def start_trial(d, s):
     frappe.db.savepoint("erp_control_signup")
     try:
         t = frappe.get_doc({"doctype": "Tenant", "shop_name": d["shop_name"], "slug": d["slug"], "plan": s.signup_plan,
-                            "abbr": abbr_for(d["shop_name"]), "owner_name": d["owner_name"], "owner_phone": d["phone"],
+                            "owner_name": d["owner_name"], "owner_phone": d["phone"],
                             "owner_email": d["email"], "city": d["city"], "source": "Self sign-up", "sells": d["sells"],
                             "notes": f"Self sign-up {now_datetime():%Y-%m-%d %H:%M}"}).insert()
         frappe.get_doc({"doctype": "Tenant Action", "tenant": t.name, "action": "signup", "status": "done",

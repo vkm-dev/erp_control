@@ -12,7 +12,7 @@ const SHOP_STATUS = {
 const SHOP_ACTIONS = {
 	create: {
 		label: __("Create shop"),
-		ask: __("Create the shop at <b>{0}</b>? It takes a few minutes. Sign-in passwords are made at the end."),
+		ask: __("Create the shop at <b>{0}</b>? It takes a few minutes. Only the Owner sign-in is made; at the end the owner gets an email with a link to set the password. The owner adds staff in the shop."),
 	},
 	apply: { label: __("Send changes to shop") },
 	health: { label: __("Check health") },
@@ -27,6 +27,15 @@ const SHOP_ACTIONS = {
 		label: __("Make new Administrator password"),
 		ask: __("Make a new Administrator password for <b>{0}</b>? The old one stops working. Use this if the password was lost or shared."),
 	},
+	owner_link: {
+		label: __("Send set-password link again"),
+		ask: __("Email the owner of <b>{0}</b> a new set-password link? Older links stop working."),
+	},
+	owner_password: {
+		label: __("Make new Owner password"),
+		ask: __("Make a new Owner password for <b>{0}</b>? The old one stops working and the owner is signed out. Use this only when the email does not arrive; you will see the password once, to give on a call."),
+		warn: true,
+	},
 	close: {
 		label: __("Close shop"),
 		ask: __("Close <b>{0}</b>? Use this when the client leaves. Staff cannot sign in. Data is kept; deleting a shop is a separate manual step."),
@@ -38,7 +47,8 @@ const ACTION_WORDS = {
 	create: __("Create shop"), apply: __("Send changes"), pause: __("Pause"), resume: __("Resume"),
 	close: __("Close"), health: __("Health check"), backup: __("Backup"), payment: __("Payment"),
 	signup: __("Sign-up"), logins: __("Sign-in details"), reminder: __("Reminder"), billing: __("Billing"),
-	admin_password: __("New Administrator password"),
+	admin_password: __("New Administrator password"), owner_link: __("Set-password link"),
+	owner_password: __("New Owner password"),
 };
 
 frappe.ui.form.on("Tenant", {
@@ -121,6 +131,17 @@ function draw_panel(frm, state) {
 		}
 	}
 
+	if (doc.provisioned && doc.status !== "closed") {
+		const group = __("Owner sign-in");
+		if (state.has_owner_password) {
+			frm.add_custom_button(__("Show new Owner password (once)"), () => show_owner_password(frm), group);
+		}
+		if (!state.open) {
+			frm.add_custom_button(SHOP_ACTIONS.owner_link.label, () => run_action(frm, "owner_link"), group);
+			frm.add_custom_button(SHOP_ACTIONS.owner_password.label, () => run_action(frm, "owner_password"), group);
+		}
+	}
+
 	if (state.has_logins) {
 		const group = __("Sign-in details");
 		frm.add_custom_button(__("Show"), () => show_logins(frm), group);
@@ -192,6 +213,24 @@ function show_admin_password(frm) {
 			},
 		});
 		d.show();
+	});
+}
+
+function show_owner_password(frm) {
+	frappe.call({ method: "erp_control.ops.show_owner_password", type: "POST", args: { tenant: frm.doc.name } }).then((r) => {
+		const text = r.message || "";
+		const d = new frappe.ui.Dialog({
+			title: __("New Owner password"),
+			fields: [
+				{ fieldtype: "HTML", options: `<p class="text-muted">${__("Shown only this once: it is now removed from the panel. Read it to the owner on a call (never by email or WhatsApp) and ask them to change it after signing in. This viewing is logged.")}</p><p>${__("Sign-in")}: <b>${frappe.utils.escape_html(frm.doc.owner_email || "")}</b></p><pre style="white-space:pre-wrap">${frappe.utils.escape_html(text)}</pre>` },
+			],
+			primary_action_label: __("Copy"),
+			primary_action() {
+				frappe.utils.copy_to_clipboard(text);
+			},
+		});
+		d.show();
+		load_panel(frm);
 	});
 }
 

@@ -31,7 +31,7 @@ def _enable(args):
     import frappe
     from erp_mandi.shop_setup import enable
     tax = args.get("mandi_tax_percent")
-    enable(frappe.local.site, None if tax is None else str(tax), args.get("sells"))
+    enable(frappe.local.site, None if tax is None else str(tax), args.get("sells"), args.get("owner_email"))
     return {"done": "enable"}
 
 
@@ -87,6 +87,41 @@ def _owner_email(args):
         owner = set_owner_email(frappe.local.site, args.get("email"))
     except ValueError as error:
         raise RuntimeError(str(error)) from None
+    frappe.db.commit()
+    return {"owner": owner}
+
+
+def _owner_link(args):
+    """Email the Owner a set-password link (welcome mail at Create, or "send again" from the panel,
+    T-073). The link is never returned or logged; only whether a mail was queued."""
+    import frappe
+    from erp_mandi.shop_setup import can_send_email
+    from erp_mandi.staff import owner_user, send_set_password_link
+    owner = owner_user()
+    if not owner:
+        raise RuntimeError("This shop has no Owner sign-in.")
+    if not can_send_email():
+        return {"owner": owner, "sent": False, "why": "this server cannot send email yet"}
+    sent = send_set_password_link(owner, welcome=bool(args.get("welcome")))
+    frappe.db.commit()
+    return {"owner": owner, "sent": sent, "why": None if sent else "the Owner has no real email"}
+
+
+def _owner_password(args):
+    """Set a new Owner password given in the environment (ERP_CONTROL_SECRET, never the command
+    line) and sign the Owner out everywhere. For an Owner whose mail does not arrive (T-073)."""
+    import frappe
+    from frappe.sessions import clear_sessions
+    from frappe.utils.password import update_password
+    from erp_mandi.staff import owner_user
+    secret = os.environ.get("ERP_CONTROL_SECRET") or ""
+    if len(secret) < 12:
+        raise RuntimeError("No new password was given.")
+    owner = owner_user()
+    if not owner:
+        raise RuntimeError("This shop has no Owner sign-in.")
+    update_password(owner, secret)
+    clear_sessions(user=owner, force=True)
     frappe.db.commit()
     return {"owner": owner}
 
@@ -152,7 +187,7 @@ def _drain_jobs(args):
 
 COMMANDS = {"company": _company, "screens": _screens, "enable": _enable, "passwords": _passwords,
             "apply": _apply, "health": _health, "mark": _mark, "drain_jobs": _drain_jobs, "owner_email": _owner_email,
-            "admin_password": _admin_password}
+            "admin_password": _admin_password, "owner_link": _owner_link, "owner_password": _owner_password}
 
 
 def main(site, command, raw):

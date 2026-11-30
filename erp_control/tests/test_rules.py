@@ -130,3 +130,23 @@ class TestSells(unittest.TestCase):
         self.assertEqual(rules.sells_key("Vegetables and fruits"), "both")
         self.assertEqual(rules.sells_key(None), "both")  # clients made before T-071
         self.assertEqual(rules.sells_key("flowers"), "both")
+
+
+class TestShortCode(unittest.TestCase):
+    """T-076 (DEPLOYMENT-LOG Q-21): pure; no database."""
+
+    def test_from_shop_name(self):
+        for name, code in (("Sharma Mandi", "SM"), ("sharma fruit & vegetable co", "SFVC"), ("Annapurna", "ANNA"),
+                           ("A", "ASH"), ("", "SH"), ("Shri Ganesh Fruit Vegetable Trading Company Ltd", "SGFVTC"),
+                           ("Raju 2 Sabzi", "R2S")):
+            with self.subTest(name=name):
+                self.assertEqual(rules.short_code(name), code)
+                self.assertRegex(code, rules.ABBR_RE)
+
+    def test_number_added_when_taken(self):
+        self.assertEqual(rules.short_code("Sharma Mandi", ["sm"]), "SM2")
+        self.assertEqual(rules.short_code("Sharma Mandi", ["SM", "SM2", "SM3"]), "SM4")
+        self.assertEqual(rules.short_code("Shri Ganesh Fruit Vegetable Trading Co", ["SGFVTC"]), "SGFVT2")
+        taken = ["SM"] + [f"SM{n}" for n in range(2, 10)]
+        self.assertEqual(rules.short_code("Sharma Mandi", taken), "SM10")
+

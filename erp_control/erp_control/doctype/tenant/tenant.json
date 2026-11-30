@@ -191,8 +191,8 @@
    "fieldname": "abbr",
    "fieldtype": "Data",
    "label": "Short code for accounts (2-6 capitals)",
-   "reqd": 1,
-   "set_only_once": 1
+   "description": "Leave empty: made from the shop name when you save (Sharma Mandi → SM; SM2 if taken). Can be changed until Create shop; it is part of the shop's account names, e.g. Cash - SM.",
+   "read_only_depends_on": "eval:doc.provisioned"
   },
   {
    "default": "6",
@@ -315,7 +315,7 @@
    "link_fieldname": "tenant"
   }
  ],
- "modified": "2026-11-29 12:00:00.000000",
+ "modified": "2026-11-30 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Erp Control",
  "name": "Tenant",

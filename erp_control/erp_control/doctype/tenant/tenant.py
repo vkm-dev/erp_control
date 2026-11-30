@@ -1,6 +1,5 @@
 """A client shop (ADR-053). Tenant records only: never shop data."""
 
-import re
 from decimal import Decimal, InvalidOperation
 
 import frappe
@@ -40,9 +39,7 @@ class Tenant(Document):
         problem = rules.slug_problem(self.slug)
         if problem:
             frappe.throw(_(problem), title=_("Address name"))
-        self.abbr = (self.abbr or "").strip().upper()
-        if not re.fullmatch(r"[A-Z0-9]{2,6}", self.abbr):
-            frappe.throw(_("Short code: 2 to 6 capital letters or digits, e.g. SM."), title=_("Short code"))
+        self.set_short_code()
         if not (self.provisioned and self.site_name):  # a created shop keeps its address
             self.site_name = shop_site(self.slug)
         plan = frappe.get_cached_doc("Tenant Plan", self.plan)
@@ -66,6 +63,21 @@ class Tenant(Document):
         dupes = duplicate_features(self.feature_overrides)
         if dupes:
             frappe.throw(_("Each feature only once: {0}").format(", ".join(dupes)))
+
+    def set_short_code(self):
+        """Made from the shop name when left empty; unique among clients; can be changed until the
+        shop is created (it is then part of the shop's account names, e.g. "Cash - SM")."""
+        self.abbr = (self.abbr or "").strip().upper()
+        if self.provisioned and not self.is_new() and self.has_value_changed("abbr"):
+            frappe.throw(_("The short code cannot change after the shop is created."), title=_("Short code"))
+        others = frappe.get_all("Tenant", filters={"name": ["!=", self.name or ""]}, pluck="abbr")
+        if not self.abbr:
+            self.abbr = rules.short_code(self.shop_name, others)
+        if not rules.ABBR_RE.match(self.abbr):
+            frappe.throw(_("Short code: 2 to 6 capital letters or digits, e.g. SM."), title=_("Short code"))
+        if (self.is_new() or self.has_value_changed("abbr")) and self.abbr in {o.upper() for o in others if o}:
+            frappe.throw(_("Short code {0} is used by another shop. Try {1}.").format(
+                self.abbr, rules.short_code(self.abbr, others)), title=_("Short code"))
 
     def on_update(self):
         if self.provisioned:

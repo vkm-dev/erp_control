@@ -29,6 +29,7 @@ STEP_TIMEOUT = 1800  # seconds per step; new-site and migrate are the slow ones
 STALE_HOURS = 3  # a 'running' action older than this was lost (worker restart) and may be asked again
 LOGINS_FIELD = "initial_logins"  # encrypted (__Auth), never a plain field
 ADMIN_FIELD = "shop_admin_password"  # each shop's own Administrator password, encrypted (__Auth)
+OWNER_FIELD = "owner_new_password"  # a new Owner password made by the panel, kept until shown once (T-073)
 
 
 class StepFailed(Exception):
@@ -61,6 +62,9 @@ def _queue(tenant, action):
         frappe.throw(_("Create the shop first."))
     if action == "create" and doc.provisioned:
         frappe.throw(_("This shop is already created. Use Apply to send changes."))
+    if action == "create" and not rules.valid_owner_email(doc.owner_email):
+        # T-073: the Owner is the only sign-in made and gets the set-password link by email.
+        frappe.throw(_("Add the owner's email first: the shop's sign-in link is sent there."))
     log = frappe.get_doc({"doctype": "Tenant Action", "tenant": tenant, "action": action, "status": "queued"}).insert()
     frappe.enqueue("erp_control.ops.run_action", queue="long", timeout=3 * STEP_TIMEOUT, action_name=log.name,
                    job_id=f"erp_control::{log.name}", deduplicate=True, enqueue_after_commit=True)
@@ -215,25 +219,50 @@ def _create(t):
     if left:
         raise StepFailed("Mandi screens not set: " + "; ".join(left))
     steps.append("Mandi screens")
-    shop(site, "enable", mandi_tax_percent=t.mandi_tax_percent, sells=rules.sells_key(t.sells))
-    steps.append("Mandi features and 5 users")
-    if t.owner_email:
-        # Before the passwords, so the sign-in details show the Owner's real email (audit 2026-11-28).
-        try:
-            owner = shop(site, "owner_email", email=t.owner_email)["owner"]
-            steps.append(f"Owner signs in as {owner}")
-        except StepFailed as error:  # e.g. the email already used by another user: shop still made
-            steps.append(f"Owner email not used ({str(error)[-160:]})")
-    if not get_decrypted_password("Tenant", t.name, LOGINS_FIELD, raise_exception=False):
-        set_encrypted_password("Tenant", t.name, json.dumps(shop(site, "passwords")["lines"]), LOGINS_FIELD)
-        steps.append("sign-in passwords made (see 'Show sign-in details')")
+    # T-073 (ADR-057): only the Owner is made, with the client's email; staff are added by the Owner
+    # on the Staff screen. No passwords are made or kept: the Owner gets a set-password link.
+    shop(site, "enable", mandi_tax_percent=t.mandi_tax_percent, sells=rules.sells_key(t.sells),
+         owner_email=t.owner_email)
+    steps.append("Mandi features and the Owner sign-in")
     if not get_decrypted_password("Tenant", t.name, ADMIN_FIELD, raise_exception=False):
         _admin_password(t)  # site made earlier by this panel, password not kept: make a new one
         steps.append("Administrator password made")
     t.db_set("provisioned", 1, update_modified=False)
     message, details = _apply(t)
     _health(t)
+    # Last, so a retried Create (after a failed later step) does not send a second mail first.
+    message += " " + _mail_words(shop(site, "owner_link", welcome=1))
     return f"Shop created at {site}. " + message, {"steps": steps, **details}
+
+
+def _mail_words(result):
+    if result.get("sent"):
+        return f"Welcome email with a set-password link sent to {result['owner']}."
+    return (f"Welcome email NOT sent ({result.get('why')}). Use 'Make new Owner password' and give it "
+            "to the owner on a call.")
+
+
+def _owner_link(t):
+    result = shop(t.site_name, "owner_link")
+    if not result.get("sent"):
+        raise StepFailed(_mail_words(result))
+    return f"Set-password link sent again to {result['owner']}. It works once, for 3 days.", {"owner": result["owner"]}
+
+
+def new_owner_password():
+    """Easy to read out on a call: 12 letters/digits in 3 groups, no look-alikes (0/O, 1/l/I)."""
+    letters = "abcdefghjkmnpqrstuvwxyzACDEFGHJKLMNPQRSTUVWXYZ23456789"
+    raw = "".join(secrets.choice(letters) for _ in range(12))
+    return f"{raw[:4]}-{raw[4:8]}-{raw[8:]}"
+
+
+def _owner_password(t):
+    """New Owner password: set in the shop first, then kept (encrypted) until shown once."""
+    password = new_owner_password()
+    owner = shop(t.site_name, "owner_password", secret=password)["owner"]
+    set_encrypted_password("Tenant", t.name, password, OWNER_FIELD)
+    return (f"New password set for {owner} and the Owner signed out everywhere. To see it (once): "
+            "Owner sign-in → Show new Owner password."), {"owner": owner}
 
 
 def _apply(t):
@@ -304,7 +333,8 @@ def _admin_password(t):
 
 
 HANDLERS = {"create": _create, "apply": _apply, "pause": _pause, "resume": _resume, "close": _close,
-            "health": _health, "backup": _backup, "admin_password": _admin_password}
+            "health": _health, "backup": _backup, "admin_password": _admin_password,
+            "owner_link": _owner_link, "owner_password": _owner_password}
 
 
 # ---------------- first sign-in details ----------------
@@ -336,6 +366,20 @@ def show_admin_password(tenant):
 
 
 @frappe.whitelist(methods=["POST"])
+def show_owner_password(tenant):
+    """The new Owner password, shown ONCE (removed as it is read) and logged (T-073)."""
+    frappe.only_for("System Manager")
+    frappe.get_doc("Tenant", tenant).check_permission("write")
+    value = get_decrypted_password("Tenant", tenant, OWNER_FIELD, raise_exception=False)
+    if not value:
+        frappe.throw(_("No new Owner password is waiting. It is shown only once; make a new one if needed."))
+    remove_encrypted_password("Tenant", tenant, OWNER_FIELD)
+    frappe.get_doc({"doctype": "Tenant Action", "tenant": tenant, "action": "logins", "status": "done",
+                    "message": "New Owner password shown (and removed from the panel)"}).insert()
+    return value
+
+
+@frappe.whitelist(methods=["POST"])
 def forget_logins(tenant):
     """Remove the kept first sign-in passwords once they are handed over."""
     frappe.only_for("System Manager")
@@ -361,7 +405,8 @@ def panel_state(tenant):
     return {"open": next((r for r in recent if is_open(r)), None),
             "recent": recent,
             "has_logins": bool(get_decrypted_password("Tenant", tenant, LOGINS_FIELD, raise_exception=False)),
-            "has_admin_password": bool(get_decrypted_password("Tenant", tenant, ADMIN_FIELD, raise_exception=False))}
+            "has_admin_password": bool(get_decrypted_password("Tenant", tenant, ADMIN_FIELD, raise_exception=False)),
+            "has_owner_password": bool(get_decrypted_password("Tenant", tenant, OWNER_FIELD, raise_exception=False))}
 
 
 def can_open_panel():

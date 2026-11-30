@@ -13,7 +13,7 @@ from erp_control import signup
 from erp_control.tests.test_doctypes import ControlCase, plan, tenant
 
 FORM = {"shop_name": "Gupta Fruits", "owner_name": "Ramesh Gupta", "phone": "+91 98765 43210",
-        "email": "ramesh@t070.example.invalid", "city": "Kota", "slug": "t070-gupta"}
+        "email": "ramesh@t070.example.com", "city": "Kota", "slug": "t070-gupta"}
 
 
 class SignupCase(ControlCase):
@@ -124,7 +124,7 @@ class TestSignup(SignupCase):
         tenant(slug="t070-old2", owner_phone="9876500000").insert()
         frappe.set_user("Guest")
         # The form answers exactly as for a new owner, so nobody can probe which shops exist.
-        new = self.ask(email="new@t070.example.invalid", phone="9876511111")
+        new = self.ask(email="new@t070.example.com", phone="9876511111")
         known = self.ask()  # this email already has a shop
         self.assertEqual(set(known), set(new))
         self.assertNotIn("<b>", self.mail.call_args.kwargs["message"])  # told by email, no code
@@ -132,7 +132,7 @@ class TestSignup(SignupCase):
         wrong = self.refused(signup.confirm, request=known["request"], code="000000")
         self.assertIn("tries left", wrong)  # same as a wrong code on a real request
         # A phone that already has a shop: refused after the code, with the same words.
-        r = self.ask(email="other@t070.example.invalid", phone="9876500000")
+        r = self.ask(email="other@t070.example.com", phone="9876500000")
         self.assertEqual(self.refused(signup.confirm, request=r["request"], code=self.sent_code()), signup.SORRY)
 
     def test_taken_and_reserved_addresses_get_suggestions(self):

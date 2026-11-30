@@ -61,6 +61,30 @@ def suggestions(slug, taken, city=None):
     return [s for s in dict.fromkeys(options) if s not in taken and not slug_problem(s)][:3]
 
 
+ABBR_RE = re.compile(r"\A[A-Z0-9]{2,6}\Z")
+
+
+def short_code(shop_name, taken=()):
+    """The shop's short code (ERPNext company abbreviation, e.g. "Stores - SM"), made from the shop
+    name (T-076, DEPLOYMENT-LOG Q-21): first letters of the words ("Sharma Mandi" -> SM); one word ->
+    its first letters ("Annapurna" -> ANNA). Taken -> a number is added (SM2, SM3...). 2-6 capitals
+    or digits."""
+    words = re.findall(r"[A-Za-z0-9]+", shop_name or "")
+    code = "".join(w[0] for w in words).upper()
+    if len(code) < 2:
+        code = "".join(words).upper()[:4]
+    code = (code + "SH")[:6] if len(code) < 2 else code[:6]
+    taken = {t.upper() for t in taken if t}
+    if code not in taken:
+        return code
+    for n in range(2, 10000):
+        tail = str(n)
+        candidate = code[:6 - len(tail)] + tail
+        if candidate not in taken:
+            return candidate
+    raise ValueError("no free short code")
+
+
 def site_name(slug, domain, staging=False):
     return f"{STAGING_PREFIX if staging else ''}{slug}.{domain}"
 
@@ -93,7 +117,8 @@ def tenant_record(slug, plan, status, trial_ends=None, paid_until=None, max_user
     return record
 
 
-ACTIONS = ("create", "apply", "pause", "resume", "close", "health", "backup", "admin_password")
+ACTIONS = ("create", "apply", "pause", "resume", "close", "health", "backup", "admin_password",
+           "owner_link", "owner_password")
 REMINDER_DAYS = (7, 3, 1)  # days before the trial or paid period ends
 
 
@@ -172,3 +197,13 @@ SELLS = {"Vegetables and fruits": "both", "Vegetables only": "vegetables", "Frui
 def sells_key(label):
     """Panel/sign-up label -> 'both' / 'vegetables' / 'fruits'; empty or unknown = both."""
     return SELLS.get(str(label or "").strip(), "both")
+
+
+OWNER_EMAIL_RE = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
+
+
+def valid_owner_email(email):
+    """Create needs a real-looking Owner email (T-073): the set-password link is sent there.
+    Placeholders (*.example.invalid) are refused."""
+    email = (email or "").strip().lower()
+    return bool(OWNER_EMAIL_RE.fullmatch(email)) and not email.endswith(".invalid")

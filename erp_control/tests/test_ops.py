@@ -29,7 +29,7 @@ def open_actions(name):
 
 class TestQueue(ControlCase):
     def test_create_is_queued_once_and_enqueued_on_long(self):
-        t = tenant().insert()
+        t = tenant(owner_email="ramesh@sharma.example.com").insert()
         with mock.patch.object(frappe, "enqueue") as enqueue:
             name = ops.queue_action(t.name, "create")
             with self.assertRaises(frappe.ValidationError):
@@ -441,3 +441,132 @@ class TestEncryptionKeyAtCreation(unittest.TestCase):
             self.assertEqual(json.load(open("x.localhost/site_config.json"))["encryption_key"], key)
         finally:
             os.chdir(cwd)
+
+
+class TestOwnerOnlyCreate(ControlCase):
+    """T-073 (ADR-057): Create makes only the Owner and emails a set-password link; no passwords kept."""
+
+    def test_create_needs_a_real_owner_email(self):
+        with mock.patch.object(frappe, "enqueue"):
+            for email in (None, "owner@t073.example.invalid"):
+                t = tenant(slug=f"t073-{'none' if not email else 'ph'}", owner_email=email).insert()
+                with self.assertRaises(frappe.ValidationError):
+                    ops.queue_action(t.name, "create")
+                self.assertEqual(open_actions(t.name), [])
+        self.assertTrue(rules.valid_owner_email(" Ramesh@Sharma.example.com "))
+        self.assertFalse(rules.valid_owner_email("ramesh"))
+
+    @NEEDS_MANDI
+    def test_create_makes_owner_only_and_sends_the_welcome_link_last(self):
+        t = tenant(owner_email="ramesh@sharma.example.com").insert()
+        calls = []
+
+        def fake_shop(site, command, **kw):
+            calls.append((command, kw))
+            if command == "screens":
+                return {"missing": []} if kw.get("mode") == "preflight" else {"state": {}}
+            if command == "apply":
+                return {"changed": []}
+            if command == "health":
+                return {"users_count": 1, "bills_this_month": 0, "db_size_mb": 1.0, "last_sign_in": None, "last_backup": None}
+            if command == "owner_link":
+                return {"owner": "ramesh@sharma.example.com", "sent": True}
+            return {"ok": 1}
+
+        with mock.patch.object(ops, "site_exists", return_value=True), \
+                mock.patch.object(ops, "site_marker", return_value=t.slug), \
+                mock.patch.object(ops, "shop", side_effect=fake_shop), mock.patch.object(ops, "bench_cmd"), \
+                mock.patch("erp_mandi.shop_setup.problems", return_value=[]):
+            message, _ = ops._create(t)
+        commands = [c for c, _ in calls]
+        enable = next(kw for c, kw in calls if c == "enable")
+        self.assertEqual(enable["owner_email"], "ramesh@sharma.example.com")
+        self.assertNotIn("passwords", commands)  # no staff, no passwords made
+        self.assertNotIn("owner_email", commands)
+        self.assertEqual(calls[-1], ("owner_link", {"welcome": 1}))
+        self.assertIn("Welcome email with a set-password link sent to ramesh@sharma.example.com", message)
+        self.assertFalse(ops.get_decrypted_password("Tenant", t.name, ops.LOGINS_FIELD, raise_exception=False))
+
+    def test_send_link_again_and_its_failure_words(self):
+        t = tenant(owner_email="ramesh@sharma.example.com").insert()
+        t.db_set("provisioned", 1)
+        with mock.patch.object(ops, "shop", return_value={"owner": "ramesh@sharma.example.com", "sent": True}) as shop:
+            message, _ = ops._owner_link(t)
+        self.assertEqual(shop.call_args.args, (t.site_name, "owner_link"))
+        self.assertIn("sent again", message)
+        with mock.patch.object(ops, "shop", return_value={"owner": "x", "sent": False, "why": "this server cannot send email yet"}), \
+                self.assertRaises(ops.StepFailed) as failed:
+            ops._owner_link(t)
+        self.assertIn("Make new Owner password", str(failed.exception))
+        with mock.patch.object(frappe, "enqueue"):
+            ops.queue_action(t.name, "owner_link")
+        self.assertEqual(open_actions(t.name), ["owner_link"])
+
+    def test_new_owner_password_set_in_shop_kept_then_shown_once(self):
+        t = tenant(owner_email="ramesh@sharma.example.com").insert()
+        t.db_set("provisioned", 1)
+        with mock.patch.object(ops, "shop", return_value={"owner": "ramesh@sharma.example.com"}) as shop:
+            ops._owner_password(t)
+        secret = shop.call_args.kwargs["secret"]
+        self.assertEqual(shop.call_args.args, (t.site_name, "owner_password"))
+        self.assertRegex(secret, r"^[A-Za-z2-9]{4}-[A-Za-z2-9]{4}-[A-Za-z2-9]{4}$")
+        self.assertNotIn(secret, frappe.as_json(shop.call_args.args))  # never in the command arguments
+        self.assertTrue(ops.panel_state(t.name)["has_owner_password"])
+        self.assertNotIn(secret, frappe.as_json(ops.panel_state(t.name)))
+        self.assertNotIn(secret, frappe.as_json(frappe.get_doc("Tenant", t.name).as_dict()))
+        self.assertEqual(ops.show_owner_password(t.name), secret)
+        with self.assertRaises(frappe.ValidationError):
+            ops.show_owner_password(t.name)  # only once
+        self.assertFalse(ops.panel_state(t.name)["has_owner_password"])
+        self.assertTrue(frappe.db.exists("Tenant Action", {"tenant": t.name, "action": "logins",
+                                                           "message": ["like", "New Owner password shown%"]}))
+        self.assertNotIn(secret, frappe.as_json(frappe.get_all("Tenant Action", filters={"tenant": t.name}, fields=["*"])))
+
+    def test_shop_refused_keeps_nothing(self):
+        t = tenant(owner_email="ramesh@sharma.example.com").insert()
+        with mock.patch.object(ops, "shop", side_effect=ops.StepFailed("shop not reachable")), self.assertRaises(ops.StepFailed):
+            ops._owner_password(t)
+        self.assertFalse(ops.panel_state(t.name)["has_owner_password"])
+
+    def test_owner_actions_only_system_manager(self):
+        t = tenant(owner_email="ramesh@sharma.example.com").insert()
+        user = frappe.get_doc({"doctype": "User", "email": "t073-panel@example.invalid", "first_name": "Panel",
+                               "send_welcome_email": 0, "user_type": "System User"}).insert()
+        frappe.set_user(user.name)
+        for call in (lambda: ops.show_owner_password(t.name), lambda: ops.queue_action(t.name, "owner_password")):
+            with self.assertRaises(frappe.PermissionError):
+                call()
+
+
+class TestShopOwnerCommands(IntegrationTestCase):
+    """Inside the shop (shop_runner): the link is never returned; no mail without a mail server."""
+
+    @NEEDS_MANDI
+    def test_link_needs_mail_and_never_returns_the_link(self):
+        from erp_control import shop_runner
+        with mock.patch("erp_mandi.staff.owner_user", return_value="ramesh@sharma.example.com"), \
+                mock.patch("erp_mandi.shop_setup.can_send_email", return_value=False), \
+                mock.patch("erp_mandi.staff.send_set_password_link") as send:
+            out = shop_runner._owner_link({})
+        send.assert_not_called()
+        self.assertEqual((out["sent"], out["why"]), (False, "this server cannot send email yet"))
+        with mock.patch("erp_mandi.staff.owner_user", return_value="ramesh@sharma.example.com"), \
+                mock.patch("erp_mandi.shop_setup.can_send_email", return_value=True), \
+                mock.patch.object(frappe.db, "commit"), \
+                mock.patch("erp_mandi.staff.send_set_password_link", return_value=True) as send:
+            out = shop_runner._owner_link({"welcome": 1})
+        send.assert_called_once_with("ramesh@sharma.example.com", welcome=True)
+        self.assertNotIn("update-password", frappe.as_json(out))
+
+    @NEEDS_MANDI
+    def test_owner_password_comes_only_from_the_environment(self):
+        from erp_control import shop_runner
+        with mock.patch.dict("os.environ", {"ERP_CONTROL_SECRET": ""}), self.assertRaises(RuntimeError):
+            shop_runner._owner_password({})
+        with mock.patch.dict("os.environ", {"ERP_CONTROL_SECRET": "abcd-efgh-jkmn"}), \
+                mock.patch("erp_mandi.staff.owner_user", return_value="ramesh@sharma.example.com"), \
+                mock.patch("frappe.utils.password.update_password") as update, \
+                mock.patch("frappe.sessions.clear_sessions") as clear, mock.patch.object(frappe.db, "commit"):
+            self.assertEqual(shop_runner._owner_password({}), {"owner": "ramesh@sharma.example.com"})
+        update.assert_called_once_with("ramesh@sharma.example.com", "abcd-efgh-jkmn")
+        clear.assert_called_once_with(user="ramesh@sharma.example.com", force=True)
