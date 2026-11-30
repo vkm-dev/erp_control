@@ -119,3 +119,91 @@ def payment_changed(payment, words):
     paid = frappe.db.get_value("Tenant", payment.tenant, "paid_until")
     note(payment.tenant, "payment", f"{words} Paid until {formatdate(paid) if paid else 'not set'}; status {new}.")
     send(payment.tenant)
+
+
+def _kept(tenant, exclude=None, **extra):
+    filters = {"tenant": tenant, "docstatus": 1, **extra}
+    if exclude:
+        filters["name"] = ["!=", exclude]
+    return filters
+
+
+def setup_paid(tenant, exclude=None):
+    """Has this shop already paid a one-time setup charge? (a kept payment that carried one, or that
+    was worked out from a special price, whose first year includes the setup)"""
+    return bool(frappe.db.exists("Tenant Payment", _kept(tenant, exclude, setup_charge=[">", 0]))
+                or frappe.db.exists("Tenant Payment", _kept(tenant, exclude, special_price=1)))
+
+
+def months_paid(tenant, exclude=None):
+    return sum(int(m or 0) for m in frappe.get_all("Tenant Payment", filters=_kept(tenant, exclude), pluck="months"))
+
+
+def due(tenant, months, exclude=None):
+    """What a payment of `months` months should be (T-077): {"amount", "setup_charge", "plan", "special"}.
+    A shop with a special price pays by it (year 1 / later years); otherwise the plan price, with the
+    one-time setup charge on the first payment."""
+    t = frappe.db.get_value("Tenant", tenant, ["plan", "special_first_year", "special_later_year"], as_dict=True) or {}
+    if t.get("special_first_year"):
+        amount = rules.special_due(t.special_first_year, t.special_later_year, months_paid(tenant, exclude), months)
+        return {"amount": amount, "setup_charge": 0, "plan": t.plan, "special": 1}
+    price, setup = frappe.db.get_value("Tenant Plan", t.plan, ["price_month", "setup_charge"]) if t.get("plan") else (0, 0)
+    amount, setup_part = rules.amount_due(price, setup, months, setup_paid(tenant, exclude))
+    return {"amount": amount, "setup_charge": setup_part, "plan": t.get("plan"), "special": 0}
+
+
+@frappe.whitelist()
+def amount_due(tenant, months=1):
+    """For the payment form: what the plan or special price asks for, so the owner types less and errs less."""
+    frappe.only_for("System Manager")
+    frappe.get_doc("Tenant", tenant).check_permission("read")
+    return due(tenant, max(1, min(36, int(months or 1))))
+
+
+@frappe.whitelist(methods=["POST"])
+def set_special_price(tenant, plan, first_year=None, later_year=None, note=None):
+    """The Special price window: the plan, and the final price for year 1 (setup included) and for
+    each later year. Empty prices = back to the plan's normal price. Logged on the shop."""
+    from decimal import Decimal, InvalidOperation
+    from frappe.utils import fmt_money
+
+    frappe.only_for("System Manager")
+    t = frappe.get_doc("Tenant", tenant)
+    t.check_permission("write")
+    if not frappe.db.exists("Tenant Plan", plan):
+        frappe.throw("Choose a plan.")
+
+    def money(value, label):
+        if value in (None, ""):
+            return None
+        try:
+            number = Decimal(str(value).replace(",", "").strip())
+        except InvalidOperation:
+            frappe.throw(f"{label}: type an amount in rupees, like 4000.")
+        if not number.is_finite() or number <= 0 or number > 10_000_000 or number != number.quantize(Decimal("0.01")):
+            frappe.throw(f"{label}: more than 0, at most 2 decimals.")
+        return number
+
+    first, later = money(first_year, "First year"), money(later_year, "Each later year")
+    note = (note or "").strip()
+    if (first is None) != (later is None):
+        frappe.throw("Type both prices (first year and each later year), or clear both to use the plan's price.")
+    if first is not None and not note:
+        frappe.throw("Write why (what was agreed with the shop).")
+    if len(note) > 500:
+        frappe.throw("Why: at most 500 characters.")
+    t.plan = plan
+    t.special_first_year, t.special_later_year = first, later
+    t.special_note = note if first is not None else None
+    t.save()
+    if first is None:
+        words = f"Special price removed: plan {plan} at its normal price."
+    else:
+        words = (f"Special price on plan {plan}: first year {fmt_money(first, currency='INR')}, each later year "
+                 f"{fmt_money(later, currency='INR')} ({t.special_summary}). Why: {note}")
+    note_action(t.name, words)
+    return {"summary": t.special_summary}
+
+
+def note_action(tenant, words):
+    note(tenant, "billing", words[:1000])

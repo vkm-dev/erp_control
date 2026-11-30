@@ -3,12 +3,14 @@
 
 import frappe
 
+from erp_control import rules
+
 no_cache = 1
 UPDATED = "30 November 2026"
 
 
 def support_email(domain):
-    return f"support@{domain}" if domain and domain != "localhost" else "support@example.invalid"
+    return f"support@{domain}" if domain and not rules.is_laptop_domain(domain) else "support@example.invalid"
 
 
 def get_context(context):

@@ -153,6 +153,72 @@ function draw_panel(frm, state) {
 	if (doc.provisioned) {
 		frm.add_custom_button(__("Open shop"), () => window.open(shop_url(doc), "_blank", "noopener"));
 	}
+	if (!frm.is_new() && doc.status !== "closed") {
+		// T-077: a special price for this one shop (also before Create shop).
+		frm.add_custom_button(__("Special price"), () => special_price(frm));
+	}
+}
+
+// T-077: choose the plan, type the final price for year 1 (setup included) and for each later
+// year; the normal prices and the discount % are worked out here (the server keeps the summary).
+async function special_price(frm) {
+	const doc = frm.doc;
+	const esc = frappe.utils.escape_html;
+	const rs = (v) => format_currency(v, "INR", 0);
+	const plans = {};
+	const plan_prices = async (plan) => {
+		if (!plan) return null;
+		if (!plans[plan]) plans[plan] = await frappe.db.get_value("Tenant Plan", plan, ["price_month", "setup_charge"]).then((r) => r.message || {});
+		const p = plans[plan], price = flt(p.price_month), setup = flt(p.setup_charge);
+		return { price, setup, first: setup + price * 12, later: price * 12 };
+	};
+	const pct = (normal, final) => (normal ? Math.round(((normal - final) * 1000) / normal) / 10 : 0);
+	const d = new frappe.ui.Dialog({
+		title: __("Special price for {0}", [esc(doc.shop_name)]),
+		fields: [
+			{ fieldname: "plan", fieldtype: "Link", options: "Tenant Plan", label: __("Plan"), reqd: 1, default: doc.plan,
+				get_query: () => ({ filters: { enabled: 1 } }), onchange: () => draw() },
+			{ fieldname: "normal", fieldtype: "HTML" },
+			{ fieldname: "first_year", fieldtype: "Currency", label: __("First year: final price, setup included (₹)"),
+				default: doc.special_first_year || null, onchange: () => draw() },
+			{ fieldname: "later_year", fieldtype: "Currency", label: __("Each later year: final price (₹)"),
+				default: doc.special_later_year || null, onchange: () => draw() },
+			{ fieldname: "result", fieldtype: "HTML" },
+			{ fieldname: "note", fieldtype: "Small Text", label: __("Why (what was agreed with the shop)"), default: doc.special_note || "" },
+		],
+		primary_action_label: __("Save special price"),
+		primary_action: (v) => save(v.plan, v.first_year, v.later_year, v.note),
+	});
+	if (doc.special_first_year) {
+		d.set_secondary_action_label(__("Back to the plan's normal price"));
+		d.set_secondary_action(() => frappe.confirm(__("Remove the special price? Payments from now on use the plan's normal price."),
+			() => save(d.get_value("plan"), "", "", "")));
+	}
+	async function draw() {
+		const p = await plan_prices(d.get_value("plan"));
+		if (!p) return;
+		d.fields_dict.normal.$wrapper.html(`<div class="text-muted small" style="margin:-4px 0 12px">
+			${__("Normal price on this plan: first year {0} (setup {1} + 12 × {2}), each later year {3}.", [rs(p.first), rs(p.setup), rs(p.price), rs(p.later)])}</div>`);
+		const f = flt(d.get_value("first_year")), l = flt(d.get_value("later_year"));
+		const line = (label, final, normal) => {
+			if (!final) return "";
+			const off = pct(normal, final);
+			const words = off >= 0 ? __("{0}% off", [off]) : __("{0}% above the normal price", [-off]);
+			return `<div><b>${label}: ${rs(final)}</b> ${__("instead of")} ${rs(normal)} → <b>${words}</b> · ${__("about {0} a month", [rs(final / 12)])}</div>`;
+		};
+		d.fields_dict.result.$wrapper.html(f || l ? `<div style="margin:-4px 0 12px">${line(__("First year"), f, p.first)}${line(__("Each later year"), l, p.later)}</div>` : "");
+	}
+	function save(plan, first_year, later_year, note) {
+		frappe.call({ method: "erp_control.billing.set_special_price", freeze: true,
+			args: { tenant: doc.name, plan, first_year: first_year || "", later_year: later_year || "", note: note || "" },
+			callback: (r) => {
+				d.hide();
+				frappe.show_alert({ indicator: "green", message: r.message.summary ? esc(r.message.summary) : __("Back to the plan's normal price.") });
+				frm.reload_doc();
+			} });
+	}
+	d.show();
+	draw();
 }
 
 function shop_url(doc) {

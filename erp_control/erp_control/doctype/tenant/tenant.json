@@ -19,6 +19,12 @@
   "paid_until",
   "paused_reason",
   "needs_apply",
+  "sec_special",
+  "special_first_year",
+  "special_later_year",
+  "cb_special",
+  "special_summary",
+  "special_note",
   "sec_owner",
   "owner_name",
   "owner_phone",
@@ -133,6 +139,42 @@
    "fieldname": "needs_apply",
    "fieldtype": "Check",
    "label": "Changes waiting to be sent to the shop",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sec_special",
+   "fieldtype": "Section Break",
+   "label": "Special price (discount)",
+   "collapsible": 1,
+   "collapsible_depends_on": "eval:doc.special_first_year"
+  },
+  {
+   "fieldname": "special_first_year",
+   "fieldtype": "Currency",
+   "label": "First year, setup included (₹)",
+   "read_only": 1,
+   "description": "Set with the Special price button. Empty = the plan's normal price."
+  },
+  {
+   "fieldname": "special_later_year",
+   "fieldtype": "Currency",
+   "label": "Each later year (₹)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cb_special",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "special_summary",
+   "fieldtype": "Small Text",
+   "label": "Discount",
+   "read_only": 1
+  },
+  {
+   "fieldname": "special_note",
+   "fieldtype": "Small Text",
+   "label": "Why (agreed with the shop)",
    "read_only": 1
   },
   {
@@ -315,7 +357,7 @@
    "link_fieldname": "tenant"
   }
  ],
- "modified": "2026-11-30 12:00:00.000000",
+ "modified": "2026-11-30 19:00:00.000000",
  "modified_by": "Administrator",
  "module": "Erp Control",
  "name": "Tenant",

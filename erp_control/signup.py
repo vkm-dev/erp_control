@@ -78,7 +78,7 @@ def check_open():
 
 def verify_turnstile(token):
     s = _settings()
-    if s.domain == "localhost":
+    if rules.is_laptop_domain(s.domain):
         return True  # laptop only (Control Settings refuses sign-up on a real domain without keys)
     secret = s.get_password("turnstile_secret", raise_exception=False)
     if not (secret and token):

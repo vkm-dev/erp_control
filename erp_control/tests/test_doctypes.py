@@ -1,6 +1,6 @@
 """Control-plane records on the admin site (T-070 step 2). Every test is rolled back.
 
-Run: bash deploy/dev.sh test admin.localhost erp_control
+Run: bash deploy/dev.sh test admin.deskanion.localhost erp_control
 """
 
 from unittest import mock
@@ -180,6 +180,126 @@ class TestStartingPlan(ControlCase):
         self.assertTrue(p.enabled and p.is_trial_plan)
         self.assertEqual((p.max_users, p.max_bills_month), (0, 0))
         self.assertEqual({r.feature for r in p.features if r.enabled}, set(rules.FEATURES))
+
+
+class TestPaidPlans(ControlCase):
+    """T-077: Business and Pro with a one-time setup charge on the first payment only."""
+
+    def test_decided_plans_are_added_once_and_never_changed(self):
+        from erp_control import setup
+        with mock.patch.object(frappe.db, "commit"):
+            for name in ("Business", "Pro"):
+                if frappe.db.exists("Tenant Plan", name) and not frappe.db.exists("Tenant", {"plan": name}):
+                    frappe.db.delete("Tenant Feature", {"parent": name})
+                    frappe.db.delete("Tenant Plan", {"name": name})
+            setup.ensure_paid_plans()
+            frappe.db.set_value("Tenant Plan", "Pro", "price_month", 599)  # the owner's own change
+            self.assertEqual(setup.ensure_paid_plans(), [])
+        b, p = frappe.get_doc("Tenant Plan", "Business"), frappe.get_doc("Tenant Plan", "Pro")
+        self.assertEqual((b.price_month, b.setup_charge, b.max_users, b.max_bills_month), (299, 2500, 4, 0))
+        self.assertEqual((p.price_month, p.setup_charge, p.max_users), (599, 2500, 11))
+        self.assertEqual({r.feature for r in b.features if r.enabled}, set(rules.FEATURES))
+        self.assertFalse(b.is_trial_plan)
+
+    def test_setup_charge_on_the_first_payment_only(self):
+        plan("T077 Business", price_month=249, setup_charge=2500)
+        t = tenant(slug="t077-sharma", plan="T077 Business").insert()
+        base = {"doctype": "Tenant Payment", "tenant": t.name, "paid_on": today(), "mode": "Cash"}
+        first = frappe.get_doc({**base, "months": 1, "amount": 2749}).insert()
+        self.assertEqual((first.amount_due, first.setup_charge), (2749, 2500))
+        first.submit()
+        second = frappe.get_doc({**base, "months": 3, "amount": 747}).insert()
+        self.assertEqual((second.amount_due, second.setup_charge), (747, 0))
+        first.cancel()  # the setup payment is undone: the next one carries the setup charge again
+        second.reload(); second.save()
+        self.assertEqual(second.setup_charge, 2500)
+
+    def test_a_different_amount_is_kept_with_a_warning(self):
+        plan("T077 Business", price_month=249, setup_charge=2500)
+        t = tenant(slug="t077-gupta", plan="T077 Business").insert()
+        frappe.message_log = []
+        pay = frappe.get_doc({"doctype": "Tenant Payment", "tenant": t.name, "paid_on": today(), "mode": "Cash",
+                              "months": 1, "amount": 249}).insert()
+        self.assertEqual(pay.amount, 249)
+        self.assertIn("2,749", str(frappe.message_log))
+
+    def test_amount_due_for_the_form_is_for_system_managers(self):
+        from erp_control import billing
+        t = tenant(slug="t077-verma").insert()
+        self.assertEqual(billing.amount_due(t.name, 2)["amount"], 598)  # T070 Starter 299, no setup charge
+        frappe.set_user("Guest")
+        with self.assertRaises(frappe.PermissionError):
+            billing.amount_due(t.name, 1)
+
+    def test_negative_setup_charge_refused(self):
+        with self.assertRaises(frappe.ValidationError):
+            frappe.get_doc({"doctype": "Tenant Plan", "plan_name": "T077 Bad", "product": "Mandi", "setup_charge": -1}).insert()
+
+
+class TestSpecialPrice(ControlCase):
+    """T-077 addition: one shop's own price, e.g. ₹4,000 the first year and ₹2,000 every later year."""
+
+    def setUp(self):
+        super().setUp()
+        plan("T077 Business", price_month=299, setup_charge=2500)
+        self.t = tenant(slug="t077-deal", plan="T077 Business").insert()
+
+    def pay(self, months, amount=None):
+        p = frappe.get_doc({"doctype": "Tenant Payment", "tenant": self.t.name, "paid_on": today(), "mode": "Cash",
+                            "months": months, "amount": amount or 1})
+        p.flags.ignore_due_note = True
+        p.insert()
+        return p
+
+    def test_window_saves_prices_discount_and_log(self):
+        from erp_control import billing
+        r = billing.set_special_price(self.t.name, "T077 Business", "4000", "2,000", "First customer, agreed on call")
+        self.assertEqual(r["summary"], "First year ₹4,000 instead of ₹6,088 (34.3% off); "
+                                       "each later year ₹2,000 instead of ₹3,588 (44.3% off)")
+        t = frappe.get_doc("Tenant", self.t.name)
+        self.assertEqual((t.special_first_year, t.special_later_year, t.plan), (4000, 2000, "T077 Business"))
+        log = frappe.get_all("Tenant Action", filters={"tenant": t.name, "action": "billing"}, pluck="message")
+        self.assertTrue(any("34.3% off" in m and "First customer" in m for m in log))
+
+    def test_window_refuses_half_or_unexplained_prices(self):
+        from erp_control import billing
+        for args in (("4000", "", "x"), ("4000", "2000", ""), ("-5", "2000", "x"), ("four", "2000", "x"), ("4000.123", "2000", "x")):
+            with self.subTest(args=args), self.assertRaises(frappe.ValidationError):
+                billing.set_special_price(self.t.name, "T077 Business", *args)
+        frappe.set_user("Guest")
+        with self.assertRaises(frappe.PermissionError):
+            billing.set_special_price(self.t.name, "T077 Business", "4000", "2000", "x")
+
+    def test_payments_follow_the_special_price_and_whole_years_are_exact(self):
+        from erp_control import billing
+        billing.set_special_price(self.t.name, "T077 Business", 4000, 2000, "deal")
+        first = self.pay(12)
+        self.assertEqual((first.amount_due, first.setup_charge, first.special_price), (4000, 0, 1))
+        first.submit()
+        second = self.pay(12)
+        self.assertEqual(second.amount_due, 2000)
+        second.submit()
+        self.assertEqual(billing.amount_due(self.t.name, 6)["amount"], 1000)
+
+    def test_month_by_month_adds_up_to_the_year(self):
+        from erp_control import billing
+        billing.set_special_price(self.t.name, "T077 Business", 4000, 2000, "deal")
+        total = 0
+        for _ in range(12):
+            p = self.pay(1)
+            total += p.amount_due
+            p.submit()
+        self.assertEqual(total, 4000)
+
+    def test_back_to_normal_price_never_asks_setup_twice(self):
+        from erp_control import billing
+        billing.set_special_price(self.t.name, "T077 Business", 4000, 2000, "deal")
+        self.pay(12).submit()
+        billing.set_special_price(self.t.name, "T077 Business", "", "", "")
+        t = frappe.get_doc("Tenant", self.t.name)
+        self.assertFalse(t.special_first_year or t.special_later_year or t.special_summary)
+        d = billing.amount_due(self.t.name, 1)
+        self.assertEqual((d["amount"], d["setup_charge"], d["special"]), (299, 0, 0))  # setup was in the special first year
 
 
 class TestShortCode(ControlCase):

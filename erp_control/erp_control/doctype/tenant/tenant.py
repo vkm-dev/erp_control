@@ -35,6 +35,7 @@ class Tenant(Document):
         self.name = self.slug
 
     def validate(self):
+        self.set_special_summary()
         self.slug = (self.slug or "").strip().lower()
         problem = rules.slug_problem(self.slug)
         if problem:
@@ -96,3 +97,11 @@ class Tenant(Document):
         return rules.tenant_record(self.slug, self.plan, self.status, trial_ends=self.trial_ends, paid_until=self.paid_until,
                                    max_users=plan.max_users, max_bills_month=plan.max_bills_month,
                                    support=settings().support_contact)
+
+    def set_special_summary(self):
+        """T-077: the discount line of a special price, kept in step with the plan's prices."""
+        if not self.special_first_year:
+            self.special_later_year = self.special_summary = None  # both prices or none
+            return
+        price, setup = frappe.db.get_value("Tenant Plan", self.plan, ["price_month", "setup_charge"]) if self.plan else (0, 0)
+        self.special_summary = rules.special_summary(price, setup, self.special_first_year, self.special_later_year)

@@ -33,6 +33,13 @@ FEATURES = {
 OFF = "off"
 
 
+def is_laptop_domain(domain):
+    """'localhost' or 'NAME.localhost' (e.g. deskanion.localhost): the developer's laptop only.
+    Such names never reach the internet (RFC 6761), so the laptop may skip the bot check."""
+    domain = (domain or "").strip().lower()
+    return domain == "localhost" or domain.endswith(".localhost")
+
+
 def normalise_slug(text):
     """Suggest a slug from a shop name: 'Sharma Fruits, Jaipur' -> 'sharma-fruits-jaipur'."""
     slug = re.sub(r"[^a-z0-9]+", "-", (text or "").lower()).strip("-")
@@ -207,3 +214,72 @@ def valid_owner_email(email):
     Placeholders (*.example.invalid) are refused."""
     email = (email or "").strip().lower()
     return bool(OWNER_EMAIL_RE.fullmatch(email)) and not email.endswith(".invalid")
+
+
+def amount_due(price_month, setup_charge, months, setup_paid):
+    """T-077, pure: what a payment of `months` months should be on a plan, and its setup part.
+    The one-time setup charge goes on the shop's first payment on a plan that has one, never again.
+    Business: first payment for 1 month = 2,500 + 299 = 2,799 (setup 2,500); later 299 a month."""
+    from decimal import Decimal
+
+    price, setup = Decimal(str(price_month or 0)), Decimal(str(setup_charge or 0))
+    setup_part = Decimal(0) if setup_paid else setup
+    return price * int(months or 0) + setup_part, setup_part
+
+
+# ---------------- special price (discount) for one shop, T-077 addition 2026-11-30 ----------------
+
+def _d(value):
+    from decimal import Decimal
+    return Decimal(str(value or 0))
+
+
+def list_prices(price_month, setup_charge):
+    """Pure: the plan's normal price for year 1 (setup + 12 months) and for each later year."""
+    price = _d(price_month)
+    return _d(setup_charge) + price * 12, price * 12
+
+
+def discount_percent(normal, final):
+    """Pure: how much below the normal price the final price is, in % with 1 decimal (can be
+    negative when the final price is higher)."""
+    from decimal import ROUND_HALF_UP, Decimal
+    normal, final = _d(normal), _d(final)
+    if not normal:
+        return Decimal(0)
+    return ((normal - final) * 100 / normal).quantize(Decimal("0.1"), ROUND_HALF_UP)
+
+
+def special_paid_through(first_year, later_year, months):
+    """Pure: what the first `months` months cost at a special price, in whole rupees. Year 1 costs
+    `first_year` (setup included), every later year `later_year`; months inside a year are spread
+    evenly. Rounded on the running total, so whole years always come to the exact prices."""
+    from decimal import ROUND_HALF_UP, Decimal
+    months = int(months or 0)
+    total = _d(first_year) * min(months, 12) / 12 + _d(later_year) * max(months - 12, 0) / 12
+    return total.quantize(Decimal(1), ROUND_HALF_UP)
+
+
+def special_due(first_year, later_year, months_paid_before, months):
+    """Pure: what a payment of `months` months costs at a special price, after `months_paid_before`
+    months were already paid. 4,000 first year / 2,000 later: 12 months -> 4,000; then 12 -> 2,000;
+    month by month -> 333, 334, 333, ... (always 4,000 for the year)."""
+    before = int(months_paid_before or 0)
+    return (special_paid_through(first_year, later_year, before + int(months or 0))
+            - special_paid_through(first_year, later_year, before))
+
+
+def special_summary(price_month, setup_charge, first_year, later_year):
+    """Pure: one line for the shop's page, e.g. "First year ₹4,000 instead of ₹6,088 (34.3% off);
+    each later year ₹2,000 instead of ₹3,588 (44.3% off)"."""
+    normal_first, normal_later = list_prices(price_month, setup_charge)
+
+    def rs(value):
+        return "₹" + f"{_d(value):,.0f}" if _d(value) == _d(value).to_integral_value() else "₹" + f"{_d(value):,.2f}"
+
+    def part(label, final, normal):
+        pct = discount_percent(normal, final)
+        words = f"{pct}% off" if pct >= 0 else f"{-pct}% above"
+        return f"{label} {rs(final)} instead of {rs(normal)} ({words})"
+
+    return part("First year", first_year, normal_first) + "; " + part("each later year", later_year, normal_later)

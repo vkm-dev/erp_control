@@ -13,6 +13,7 @@
   "enabled",
   "is_trial_plan",
   "price_month",
+  "setup_charge",
   "cb1",
   "max_users",
   "max_bills_month",
@@ -54,7 +55,14 @@
    "fieldname": "price_month",
    "fieldtype": "Currency",
    "in_list_view": 1,
-   "label": "Price a month (\u20b9)"
+   "label": "Price a month (₹)"
+  },
+  {
+   "fieldname": "setup_charge",
+   "fieldtype": "Currency",
+   "label": "One-time setup charge (₹)",
+   "default": "0",
+   "description": "Added once, to the shop's first payment on this plan. 0 = none."
   },
   {
    "fieldname": "cb1",
@@ -63,7 +71,8 @@
   {
    "fieldname": "max_users",
    "fieldtype": "Int",
-   "label": "Most staff users (0 = no limit)"
+   "label": "Most staff users (0 = no limit)",
+   "description": "Sign-ins allowed, the Owner included (Owner + 3 staff = 4). 0 = no limit."
   },
   {
    "fieldname": "max_bills_month",
@@ -85,7 +94,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-11-26 16:09:22.625085",
+ "modified": "2026-11-30 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Erp Control",
  "name": "Tenant Plan",

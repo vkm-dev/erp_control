@@ -121,7 +121,9 @@ class TestNightly(BillingCase):
             self.night(D(2026, 12, day))
             self.night(D(2026, 12, day))  # the job running twice in a night sends nothing twice
         self.assertEqual(len(notes(name, "reminder")), 3)
-        self.assertEqual(self.sendmail.call_count, 3)
+        # Only this shop's mails: other shops on the panel (e.g. the dev demo shop) get their own.
+        mine = [c for c in self.sendmail.call_args_list if c.kwargs.get("recipients") == ["owner@t070.example.invalid"]]
+        self.assertEqual(len(mine), 3)
         self.assertIn("7 days left in the free trial", notes(name, "reminder")[0])
 
     def test_one_broken_shop_does_not_stop_the_rest(self):

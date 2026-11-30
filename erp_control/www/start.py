@@ -2,6 +2,8 @@
 
 import frappe
 
+from erp_control import rules
+
 no_cache = 1
 
 
@@ -14,5 +16,5 @@ def get_context(context):
     context.domain = s.domain
     context.support = s.support_contact or ""
     # The bot check is skipped only on the laptop (domain localhost).
-    context.turnstile_key = s.turnstile_site_key if s.domain != "localhost" else ""
+    context.turnstile_key = s.turnstile_site_key if not rules.is_laptop_domain(s.domain) else ""
     return context

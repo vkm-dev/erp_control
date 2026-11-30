@@ -13,6 +13,8 @@ class TenantPlan(Document):
     def validate(self):
         if Decimal(str(self.price_month or 0)) < 0:
             frappe.throw(_("Price cannot be below zero."))
+        if Decimal(str(self.setup_charge or 0)) < 0:
+            frappe.throw(_("Setup charge cannot be below zero."))
         for field in ("max_users", "max_bills_month"):
             if (self.get(field) or 0) < 0:
                 frappe.throw(_("{0} cannot be below zero (0 means no limit).").format(self.meta.get_label(field)))

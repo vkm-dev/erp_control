@@ -150,3 +150,37 @@ class TestShortCode(unittest.TestCase):
         taken = ["SM"] + [f"SM{n}" for n in range(2, 10)]
         self.assertEqual(rules.short_code("Sharma Mandi", taken), "SM10")
 
+
+class TestAmountDue(unittest.TestCase):
+    """T-077: setup charge once, on the first payment."""
+
+    def test_first_and_later_payments(self):
+        from decimal import Decimal
+        self.assertEqual(rules.amount_due(249, 2500, 1, False), (Decimal(2749), Decimal(2500)))
+        self.assertEqual(rules.amount_due(249, 2500, 1, True), (Decimal(249), Decimal(0)))
+        self.assertEqual(rules.amount_due(499, 2500, 12, False), (Decimal(8488), Decimal(2500)))
+        self.assertEqual(rules.amount_due(0, 0, 3, False), (Decimal(0), Decimal(0)))  # free trial
+
+    def test_laptop_domains(self):
+        for domain, laptop in (("localhost", True), ("deskanion.localhost", True), ("deskanion.com", False),
+                               ("localhost.com", False), ("evil-localhost.com", False)):
+            with self.subTest(domain=domain):
+                self.assertEqual(rules.is_laptop_domain(domain), laptop)
+
+
+class TestSpecialPrice(unittest.TestCase):
+    def test_discount_and_summary(self):
+        from decimal import Decimal
+        self.assertEqual(rules.list_prices(299, 2500), (Decimal(6088), Decimal(3588)))
+        self.assertEqual(rules.discount_percent(6088, 4000), Decimal("34.3"))
+        self.assertEqual(rules.discount_percent(3588, 2000), Decimal("44.3"))
+        self.assertEqual(rules.discount_percent(100, 120), Decimal("-20.0"))
+        self.assertIn("20.0% above", rules.special_summary(10, 0, 144, 120))
+
+    def test_due_spreads_months_and_keeps_whole_years_exact(self):
+        self.assertEqual(rules.special_due(4000, 2000, 0, 12), 4000)
+        self.assertEqual(rules.special_due(4000, 2000, 12, 12), 2000)
+        self.assertEqual(rules.special_due(4000, 2000, 0, 24), 6000)
+        self.assertEqual(rules.special_due(4000, 2000, 6, 12), 3000)  # half of year 1 + half of year 2
+        self.assertEqual(sum(rules.special_due(4000, 2000, m, 1) for m in range(12)), 4000)
+        self.assertEqual(sum(rules.special_due(4000, 2000, m, 1) for m in range(12, 24)), 2000)
