@@ -34,8 +34,10 @@ def finish_setup_wizard():
 
 # T-077, decided by the user 2026-11-29/30 (DEPLOYMENT-LOG Q-19; Business ₹299 from 2026-11-30):
 # max_users counts the Owner too.
+# User decision 2026-12-01 (T-077): three plans. Starter = Owner + 1 staff, Business = Owner + 3, Pro = Owner + 10.
 PAID_PLANS = (
-    {"plan_name": "Business", "price_month": 299, "setup_charge": 2500, "max_users": 4, "max_bills_month": 0},
+    {"plan_name": "Starter", "price_month": 299, "setup_charge": 2500, "max_users": 2, "max_bills_month": 0},
+    {"plan_name": "Business", "price_month": 399, "setup_charge": 2500, "max_users": 4, "max_bills_month": 0},
     {"plan_name": "Pro", "price_month": 499, "setup_charge": 2500, "max_users": 11, "max_bills_month": 0},
 )
 

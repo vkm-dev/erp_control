@@ -188,7 +188,7 @@ class TestPaidPlans(ControlCase):
     def test_decided_plans_are_added_once_and_never_changed(self):
         from erp_control import setup
         with mock.patch.object(frappe.db, "commit"):
-            for name in ("Business", "Pro"):
+            for name in ("Starter", "Business", "Pro"):
                 if frappe.db.exists("Tenant Plan", name) and not frappe.db.exists("Tenant", {"plan": name}):
                     frappe.db.delete("Tenant Feature", {"parent": name})
                     frappe.db.delete("Tenant Plan", {"name": name})
@@ -196,7 +196,10 @@ class TestPaidPlans(ControlCase):
             frappe.db.set_value("Tenant Plan", "Pro", "price_month", 599)  # the owner's own change
             self.assertEqual(setup.ensure_paid_plans(), [])
         b, p = frappe.get_doc("Tenant Plan", "Business"), frappe.get_doc("Tenant Plan", "Pro")
-        self.assertEqual((b.price_month, b.setup_charge, b.max_users, b.max_bills_month), (299, 2500, 4, 0))
+        st = frappe.get_doc("Tenant Plan", "Starter")
+        self.assertEqual((st.price_month, st.setup_charge, st.max_users), (299, 2500, 2))
+        if not frappe.db.exists("Tenant", {"plan": "Business"}):  # a Business plan already in use is kept as it was
+            self.assertEqual((b.price_month, b.setup_charge, b.max_users, b.max_bills_month), (399, 2500, 4, 0))
         self.assertEqual((p.price_month, p.setup_charge, p.max_users), (599, 2500, 11))
         self.assertEqual({r.feature for r in b.features if r.enabled}, set(rules.FEATURES))
         self.assertFalse(b.is_trial_plan)
