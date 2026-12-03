@@ -70,6 +70,12 @@ RULES = [
          "why": "Shared khata statements open with the last 4 digits of that mobile; a change must be deliberate and traceable.",
          "example": "Who did what: 'Annapurna Restaurant: mobile …3333 to …4455' (only the last 4 digits are kept).",
          "source": "ADR-060"},
+        {"rule": "Only the Owner adds customers from Excel (Customers → Upload from Excel), at most 300 per file. "
+                 "If any row has a problem nothing is added; a name or mobile already in the list is skipped.",
+         "why": "Half an upload is hard to find and fix; skipping known customers makes uploading the same file again safe.",
+         "example": "Who did what: 'Customers added from Excel: 42 added, 3 already there, 10 old khata balance(s)'. "
+                    "Each old balance is also an Opening khata entry.",
+         "source": "Customer upload 2026-12-02"},
         {"rule": "Everyone in a shop can sign themselves out on all other devices (avatar → Settings → My shop). It never touches another person.",
          "why": "A lost phone or a shop computer left signed in must be closed at once, without waiting for the Owner.",
          "example": "Who did what: 'cashier@… signed out on other devices'.",
@@ -110,7 +116,7 @@ RULES = [
          "why": "Privacy law (DPDP Act 2023); traders must keep their own books about 6 years (GST).",
          "example": "Owner emails support → we send the export → we delete.",
          "source": "Privacy notice, DEPLOYMENT-LOG Q-18"},
-        {"rule": "Backups are encrypted: nightly kept 35 days, monthly about one year. Servers in India (Oracle, Mumbai); one database per shop.",
+        {"rule": "Backups are encrypted, twice a day (02:30 and 14:00 IST): kept 15 days (the 14:00 one 7 days), weekly 10 weeks, monthly about one year. Servers in India (Oracle, Mumbai); one database per shop.",
          "why": "A lost server can be rebuilt; one shop can never see another's data.",
          "example": "Deleted data disappears from backups as they expire.",
          "source": "DEPLOYMENT-GUIDE parts K/K2"},
