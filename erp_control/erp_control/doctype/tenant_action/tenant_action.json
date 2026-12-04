@@ -35,7 +35,7 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Action",
-   "options": "create\napply\npause\nresume\nhealth\nbackup\nclose\npayment\nsignup\nlogins\nreminder\nbilling\nadmin_password\nowner_link\nowner_password",
+   "options": "create\napply\npause\nresume\nhealth\nbackup\nclose\npayment\nsignup\nlogins\nreminder\nbilling\nadmin_password\nowner_link\nowner_password\nowner_sign_in",
    "read_only": 1
   },
   {

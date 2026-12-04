@@ -66,9 +66,38 @@ def _queue(tenant, action):
         # T-073: the Owner is the only sign-in made and gets the set-password link by email.
         frappe.throw(_("Add the owner's email first: the shop's sign-in link is sent there."))
     log = frappe.get_doc({"doctype": "Tenant Action", "tenant": tenant, "action": action, "status": "queued"}).insert()
-    frappe.enqueue("erp_control.ops.run_action", queue="long", timeout=3 * STEP_TIMEOUT, action_name=log.name,
-                   job_id=f"erp_control::{log.name}", deduplicate=True, enqueue_after_commit=True)
+    frappe.enqueue("erp_control.ops.run_action", queue=action_queue(action), timeout=3 * STEP_TIMEOUT,
+                   action_name=log.name, job_id=job_id(log.name), deduplicate=True, enqueue_after_commit=True)
     return log.name
+
+
+# Create needs the database root password, which only the long worker has (compose.server.yaml);
+# Backup is slow. Everything else goes on the short queue, which BOTH workers take, so a
+# Send changes does not wait behind every shop's hourly and nightly long jobs (2026-12-03).
+LONG_ACTIONS = ("create", "backup")
+
+
+def action_queue(action):
+    return "long" if action in LONG_ACTIONS else "short"
+
+
+def job_id(action_name):
+    return f"erp_control::{action_name}"
+
+
+STEP_WORDS = {"mark": "Getting the new shop ready", "company": "Setting up the shop's accounts",
+              "screens": "Setting up the Mandi screens", "drain_jobs": "Finishing set-up",
+              "enable": "Making the Owner sign-in", "apply": "Sending plan, features, Owner email and shop name",
+              "health": "Checking the shop", "owner_link": "Sending the set-password link",
+              "owner_password": "Setting the new Owner password", "owner_sign_in": "Changing the Owner sign-in email", "admin_password": "Setting the new Administrator password"}
+
+
+def _show_step(command):
+    """What the running action is doing now, for the client page (cache only: no database commit
+    in the middle of an action, so a failed step still rolls everything back)."""
+    name = frappe.flags.get("erp_control_action")
+    if name and command in STEP_WORDS:
+        frappe.cache.set_value(f"erp_control_step::{name}", STEP_WORDS[command], expires_in_sec=STALE_HOURS * 3600)
 
 
 def _expire_lost_actions(tenant):
@@ -90,6 +119,7 @@ def run_action(action_name):
     _record(log, status="running", started=now_datetime())
     frappe.db.commit()
     tenant = frappe.get_doc("Tenant", log.tenant)
+    frappe.flags.erp_control_action = log.name
     try:
         message, details = HANDLERS[log.action](tenant)
     except Exception as error:  # recorded below and in the Error Log, never hidden
@@ -102,6 +132,9 @@ def run_action(action_name):
     else:
         _record(log, status="done", finished=now_datetime(), message=message, details=json.dumps(details, default=str, indent=1))
         frappe.db.set_value("Tenant", tenant.name, "last_error", None, update_modified=False)
+    finally:
+        frappe.flags.erp_control_action = None
+        frappe.cache.delete_value(f"erp_control_step::{log.name}")
     frappe.db.commit()
     if log.action != "apply" or log.status == "done":
         # A payment or edit that arrived while this ran is sent now (a failed Apply waits for the nightly job).
@@ -144,6 +177,7 @@ def _tail(result):
 def shop(site, command, secret=None, **args):
     """Run one shop_runner command inside `site`; returns its JSON result. `secret` goes in the
     environment, never in the arguments."""
+    _show_step(command)
     bench = _bench()
     env = _child_env({"ERP_CONTROL_SECRET": secret} if secret else None)
     result = subprocess.run([os.path.join(bench, "env", "bin", "python"), "-m", "erp_control.shop_runner", site, command,
@@ -243,7 +277,7 @@ def _mail_words(result):
 
 
 def _owner_link(t):
-    result = shop(t.site_name, "owner_link")
+    result = shop(t.site_name, "owner_link", owner_email=t.owner_email)
     if not result.get("sent"):
         raise StepFailed(_mail_words(result))
     return f"Set-password link sent again to {result['owner']}. It works once, for 3 days.", {"owner": result["owner"]}
@@ -259,21 +293,42 @@ def new_owner_password():
 def _owner_password(t):
     """New Owner password: set in the shop first, then kept (encrypted) until shown once."""
     password = new_owner_password()
-    owner = shop(t.site_name, "owner_password", secret=password)["owner"]
-    set_encrypted_password("Tenant", t.name, password, OWNER_FIELD)
+    owner = shop(t.site_name, "owner_password", secret=password, owner_email=t.owner_email)["owner"]
+    # Kept with the sign-in it was set on: that can differ from the Owner email on the page.
+    set_encrypted_password("Tenant", t.name, json.dumps({"owner": owner, "password": password}), OWNER_FIELD)
     return (f"New password set for {owner} and the Owner signed out everywhere. To see it (once): "
             "Owner sign-in → Show new Owner password."), {"owner": owner}
+
+
+def _owner_sign_in(t):
+    """Move the shop's Owner sign-in to the Owner email on this page, when the owner asks for it."""
+    if not rules.valid_owner_email(t.owner_email):
+        raise StepFailed("Put the owner's new email in Owner email and save first.")
+    r = shop(t.site_name, "owner_sign_in", email=t.owner_email)
+    if not r["changed"]:
+        return f"Nothing to change: the Owner already signs in with {r['owner']}.", r
+    words = (f"Owner sign-in changed from {r['old']} to {r['owner']}. The owner was signed out everywhere; "
+             "the same password works with the new email.")
+    if r["sent"]:
+        words += f" A set-password link was sent to {r['owner']}."
+    else:
+        words += f" No link sent ({r['why']}): use 'Make new Owner password' if they forgot the password."
+    return words, r
 
 
 def _apply(t):
     t.db_set("needs_apply", 0, update_modified=False)  # cleared first: a change during the send sets it again
     features = t.resolved_features()
     result = shop(t.site_name, "apply", tenant=t.tenant_record(), config=rules.config_for_features(features),
-                  two_step=t.two_step, owner_email=t.owner_email)
+                  two_step=t.two_step, owner_email=t.owner_email, shop_name=t.shop_name)
     on = [rules.FEATURES[k][0] for k, v in features.items() if v]
     words = "Plan, features and sign-in settings sent to the shop; they take effect within a minute."
     if result.get("two_step_skipped"):
         words += f" Two-step sign-in NOT switched on: {result['two_step_skipped']}."
+    if "shop_name" in result.get("changed", []):
+        words += f" Shop name changed to {t.shop_name}: ask the staff to reload their screens."
+    if result.get("shop_name_skipped"):
+        words += f" Shop name NOT changed in the shop: {result['shop_name_skipped']}."
     return (words, {"status": t.status, "features_on": on, "changed": result["changed"],
                     "two_step_skipped": result.get("two_step_skipped")})
 
@@ -334,7 +389,7 @@ def _admin_password(t):
 
 HANDLERS = {"create": _create, "apply": _apply, "pause": _pause, "resume": _resume, "close": _close,
             "health": _health, "backup": _backup, "admin_password": _admin_password,
-            "owner_link": _owner_link, "owner_password": _owner_password}
+            "owner_link": _owner_link, "owner_password": _owner_password, "owner_sign_in": _owner_sign_in}
 
 
 # ---------------- first sign-in details ----------------
@@ -376,7 +431,13 @@ def show_owner_password(tenant):
     remove_encrypted_password("Tenant", tenant, OWNER_FIELD)
     frappe.get_doc({"doctype": "Tenant Action", "tenant": tenant, "action": "logins", "status": "done",
                     "message": "New Owner password shown (and removed from the panel)"}).insert()
-    return value
+    try:
+        kept = json.loads(value)
+    except ValueError:
+        kept = None
+    if not isinstance(kept, dict):  # kept before 2026-12-03: the password alone
+        kept = {"owner": None, "password": value}
+    return {"owner": kept.get("owner"), "password": kept.get("password")}
 
 
 @frappe.whitelist(methods=["POST"])
@@ -402,11 +463,31 @@ def panel_state(tenant):
     recent = frappe.get_all("Tenant Action", filters={"tenant": tenant}, order_by="creation desc", limit=5,
                             fields=["name", "action", "status", "message", "creation", "started", "finished"])
     is_open = lambda r: (r.status == "queued" and r.creation >= cutoff) or (r.status == "running" and r.started and r.started >= cutoff)
-    return {"open": next((r for r in recent if is_open(r)), None),
+    open_action = next((r for r in recent if is_open(r)), None)
+    if open_action:
+        open_action.update(_progress(open_action))
+    return {"open": open_action,
             "recent": recent,
             "has_logins": bool(get_decrypted_password("Tenant", tenant, LOGINS_FIELD, raise_exception=False)),
             "has_admin_password": bool(get_decrypted_password("Tenant", tenant, ADMIN_FIELD, raise_exception=False)),
             "has_owner_password": bool(get_decrypted_password("Tenant", tenant, OWNER_FIELD, raise_exception=False))}
+
+
+def _progress(action):
+    """Seconds so far; while queued, how many jobs are ahead; while running, the step."""
+    since = action.started if action.status == "running" else action.creation
+    out = {"seconds": max(0, int((now_datetime() - since).total_seconds()))}
+    if action.status == "queued":
+        try:
+            from frappe.utils.background_jobs import get_job
+            job = get_job(job_id(action.name))
+            position = job.get_position() if job else None
+            out["ahead"] = None if position is None else int(position)
+        except Exception:  # noqa: BLE001 - progress is a nicety; the page works without it
+            out["ahead"] = None
+    else:
+        out["step"] = frappe.cache.get_value(f"erp_control_step::{action.name}")
+    return out
 
 
 def can_open_panel():

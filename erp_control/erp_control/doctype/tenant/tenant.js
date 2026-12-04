@@ -36,6 +36,11 @@ const SHOP_ACTIONS = {
 		ask: __("Make a new Owner password for <b>{0}</b>? The old one stops working and the owner is signed out. Use this only when the email does not arrive; you will see the password once, to give on a call."),
 		warn: true,
 	},
+	owner_sign_in: {
+		label: __("Change Owner sign-in email"),
+		ask: __("Change the Owner sign-in of <b>{0}</b> to <b>{1}</b>? Do this only when the owner asked for it on a call. The owner is signed out everywhere, keeps the same password and all their records, and gets a set-password link at the new email. It is written in the shop's Who did what."),
+		warn: true,
+	},
 	close: {
 		label: __("Close shop"),
 		ask: __("Close <b>{0}</b>? Use this when the client leaves. Staff cannot sign in. Data is kept; deleting a shop is a separate manual step."),
@@ -48,7 +53,7 @@ const ACTION_WORDS = {
 	close: __("Close"), health: __("Health check"), backup: __("Backup"), payment: __("Payment"),
 	signup: __("Sign-up"), logins: __("Sign-in details"), reminder: __("Reminder"), billing: __("Billing"),
 	admin_password: __("New Administrator password"), owner_link: __("Set-password link"),
-	owner_password: __("New Owner password"),
+	owner_password: __("New Owner password"), owner_sign_in: __("Change Owner sign-in email"),
 };
 
 frappe.ui.form.on("Tenant", {
@@ -89,6 +94,20 @@ function load_panel(frm) {
 	});
 }
 
+function progress_words(open) {
+	// Plain words, refreshed every 4 s: what it is doing, for how long, and what it is waiting for.
+	const what = ACTION_WORDS[open.action] || open.action;
+	const secs = open.seconds || 0;
+	const time = secs < 60 ? __("{0} s", [secs]) : __("{0} min {1} s", [Math.floor(secs / 60), secs % 60]);
+	if (open.status === "queued") {
+		const ahead = open.ahead === 0 ? __("next in line")
+			: open.ahead ? __("{0} other background jobs ahead", [open.ahead]) : __("waiting for a free worker");
+		return __("{0}: waiting to start ({1}) · {2}. This page updates by itself.", [what, ahead, time]);
+	}
+	const step = open.step ? frappe.utils.escape_html(open.step) + "…" : __("starting");
+	return __("{0}: {1} · {2}. Usually under a minute; this page updates by itself.", [what, step, time]);
+}
+
 function draw_panel(frm, state) {
 	frm.clear_custom_buttons();
 	const doc = frm.doc;
@@ -96,7 +115,7 @@ function draw_panel(frm, state) {
 	// A banner only when the user should notice or act; finished actions show a short pop-up when
 	// they end and stay in History.
 	if (state.open) {
-		frm.set_intro(__("{0} is {1}. This page updates by itself.", [ACTION_WORDS[state.open.action], state.open.status === "queued" ? __("waiting to start") : __("running")]), "orange");
+		frm.set_intro(progress_words(state.open), "orange");
 	} else if (doc.provisioned && doc.needs_apply && doc.status !== "closed") {
 		frm.set_intro(__("Saved here, not yet sent to the shop. Use <b>Shop → Send changes to shop</b>, or it is sent tonight."), "orange");
 	} else if (doc.last_error) {
@@ -139,6 +158,7 @@ function draw_panel(frm, state) {
 		if (!state.open) {
 			frm.add_custom_button(SHOP_ACTIONS.owner_link.label, () => run_action(frm, "owner_link"), group);
 			frm.add_custom_button(SHOP_ACTIONS.owner_password.label, () => run_action(frm, "owner_password"), group);
+			frm.add_custom_button(SHOP_ACTIONS.owner_sign_in.label, () => run_action(frm, "owner_sign_in"), group);
 		}
 	}
 
@@ -243,7 +263,8 @@ function run_action(frm, action) {
 			load_panel(frm);
 		});
 	if (!spec.ask) return go();
-	const text = spec.ask.replace("{0}", frappe.utils.escape_html(action === "create" ? frm.doc.site_name : frm.doc.shop_name));
+	const text = spec.ask.replace("{0}", frappe.utils.escape_html(action === "create" ? frm.doc.site_name : frm.doc.shop_name))
+		.replace("{1}", frappe.utils.escape_html(frm.doc.owner_email || ""));
 	if (spec.warn) frappe.warn(spec.label + "?", text, go, spec.label, false);
 	else frappe.confirm(text, go);
 }
@@ -284,11 +305,16 @@ function show_admin_password(frm) {
 
 function show_owner_password(frm) {
 	frappe.call({ method: "erp_control.ops.show_owner_password", type: "POST", args: { tenant: frm.doc.name } }).then((r) => {
-		const text = r.message || "";
+		const text = (r.message && r.message.password) || "";
+		const owner = (r.message && r.message.owner) || "";
+		const page_email = (frm.doc.owner_email || "").trim().toLowerCase();
+		// The sign-in the shop actually set the password on, not just the email on this page.
+		const differs = owner && page_email && owner.toLowerCase() !== page_email;
+		const warn = differs ? `<p class="text-danger">${__("This is NOT the Owner email on this page ({0}). Sign in with the address above.", [frappe.utils.escape_html(frm.doc.owner_email)])}</p>` : "";
 		const d = new frappe.ui.Dialog({
 			title: __("New Owner password"),
 			fields: [
-				{ fieldtype: "HTML", options: `<p class="text-muted">${__("Shown only this once: it is now removed from the panel. Read it to the owner on a call (never by email or WhatsApp) and ask them to change it after signing in. This viewing is logged.")}</p><p>${__("Sign-in")}: <b>${frappe.utils.escape_html(frm.doc.owner_email || "")}</b></p><pre style="white-space:pre-wrap">${frappe.utils.escape_html(text)}</pre>` },
+				{ fieldtype: "HTML", options: `<p class="text-muted">${__("Shown only this once: it is now removed from the panel. Read it to the owner on a call (never by email or WhatsApp) and ask them to change it after signing in. This viewing is logged.")}</p><p>${__("Sign-in")}: <b>${frappe.utils.escape_html(owner || frm.doc.owner_email || "")}</b></p>${warn}<pre style="white-space:pre-wrap">${frappe.utils.escape_html(text)}</pre>` },
 			],
 			primary_action_label: __("Copy"),
 			primary_action() {

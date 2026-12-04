@@ -76,8 +76,17 @@ def _apply(args):
         frappe.db.set_single_value("System Settings", "enable_two_factor_auth", two_step)
         changed.append("two_step")
     frappe.db.commit()
+    name_skipped = None
+    try:  # after the commit: a failed rename must never undo the plan/status sent above
+        renamed, name_skipped = _rename_shop(args.get("shop_name"))
+        if renamed:
+            frappe.db.commit()
+            changed.append("shop_name")
+    except Exception as error:  # noqa: BLE001 - reported to the panel, never fails Pause/Resume
+        frappe.db.rollback()
+        name_skipped = str(error)[:200]
     frappe.clear_cache()
-    return {"changed": changed, "two_step_skipped": skipped}
+    return {"changed": changed, "two_step_skipped": skipped, "shop_name_skipped": name_skipped}
 
 
 def _owner_email(args):
@@ -91,12 +100,58 @@ def _owner_email(args):
     return {"owner": owner}
 
 
+def _move_owner_email(email):
+    """The Owner email on the client page may not have reached the shop yet (shop made without it,
+    or changes not sent). Move the placeholder first, or a password / link goes to a sign-in with
+    no mailbox (2026-12-03). An address used by another user is never touched from outside."""
+    import frappe
+    from erp_mandi.shop_setup import set_owner_email
+    if email:
+        try:
+            set_owner_email(frappe.local.site, email)
+        except ValueError:
+            pass  # the result names the real sign-in
+
+
+def _rename_shop(new_name):
+    """Shop name changed on the client page → rename the shop's Company (2026-12-03). ERPNext renames
+    every link to it; account and store names use the short code, which never changes. The shop's
+    tab/sign-in name follows only where it still is the old name (the shop's own choice is kept).
+    Returns (renamed, why not)."""
+    import frappe
+    new_name = (new_name or "").strip()
+    names = frappe.get_all("Company", pluck="name")
+    if not new_name or names == [new_name]:
+        return False, None
+    if len(names) != 1:
+        return False, "this shop has more than one company"
+    old = names[0]
+    if frappe.db.exists("Company", new_name):
+        return False, f"a company named {new_name} already exists"
+    from frappe.model.rename_doc import get_link_fields, rename_doc, update_link_field_values
+    rename_doc("Company", old, new_name, show_alert=False, ignore_permissions=True)
+    for doctype, fields in (("Website Settings", ("app_name", "footer_powered")), ("System Settings", ("app_name",))):
+        for field in fields:
+            if frappe.db.get_single_value(doctype, field) == old:
+                frappe.db.set_single_value(doctype, field, new_name)
+    if frappe.db.get_default("app_name") == old:  # System Settings keeps a copy among the defaults
+        frappe.db.set_default("app_name", new_name)
+    frappe.db.commit()
+    # A bill being saved during the rename can wait on its locks and then commit with the old name.
+    # Sweep once more a few seconds later so no row is left pointing at a Company that is gone.
+    import time
+    time.sleep(5)
+    update_link_field_values(get_link_fields("Company"), old, new_name, "Company")
+    return True, None
+
+
 def _owner_link(args):
     """Email the Owner a set-password link (welcome mail at Create, or "send again" from the panel,
     T-073). The link is never returned or logged; only whether a mail was queued."""
     import frappe
     from erp_mandi.shop_setup import can_send_email
     from erp_mandi.staff import owner_user, send_set_password_link
+    _move_owner_email(args.get("owner_email"))
     owner = owner_user()
     if not owner:
         raise RuntimeError("This shop has no Owner sign-in.")
@@ -117,6 +172,7 @@ def _owner_password(args):
     secret = os.environ.get("ERP_CONTROL_SECRET") or ""
     if len(secret) < 12:
         raise RuntimeError("No new password was given.")
+    _move_owner_email(args.get("owner_email"))
     owner = owner_user()
     if not owner:
         raise RuntimeError("This shop has no Owner sign-in.")
@@ -124,6 +180,47 @@ def _owner_password(args):
     clear_sessions(user=owner, force=True)
     frappe.db.commit()
     return {"owner": owner}
+
+
+def _owner_sign_in(args):
+    """Change the Owner's sign-in email when the owner asks (2026-12-03), also after they have signed
+    in. Frappe's rename keeps everything with the person: password, bills and records they made, Who
+    did what rows; it signs them out everywhere. Then a set-password link goes to the new address
+    (the old password also still works with the new email, so a mail that does not arrive locks
+    nobody out). Refused if another person in the shop already uses the address."""
+    import frappe
+    from frappe.model.rename_doc import rename_doc
+    from frappe.utils import validate_email_address
+    from erp_mandi import audit
+    from erp_mandi.shop_setup import PLACEHOLDER_DOMAIN, can_send_email
+    from erp_mandi.staff import owner_user, send_set_password_link
+    email = (args.get("email") or "").strip().lower()
+    if not validate_email_address(email) or email.endswith(PLACEHOLDER_DOMAIN):
+        raise RuntimeError(f"{email or 'The new email'} is not a valid address.")
+    old = owner_user()
+    if not old:
+        raise RuntimeError("This shop has no Owner sign-in.")
+    if old == email:
+        return {"old": old, "owner": email, "changed": False, "sent": False, "why": "already this email"}
+    from erp_mandi.shop_setup import enabled_owners
+    owners = enabled_owners()
+    if len(owners) > 1:  # never guess which person to rename
+        raise RuntimeError(f"This shop has more than one Owner sign-in ({', '.join(sorted(owners))}). "
+                           "Nothing was changed; ask support to sort it out on the server.")
+    if frappe.db.exists("User", email):
+        raise RuntimeError(f"{email} already signs in to this shop as another person. Nothing was changed.")
+    rename_doc("User", old, email, show_alert=False, ignore_permissions=True)
+    audit.record(audit.OWNER_SIGN_IN, details=f"Owner sign-in changed from {old} to {email} by Deskanion support, "
+                                              "at the owner's request. Signed out everywhere.")
+    frappe.db.commit()
+    sent, why = False, None
+    if not can_send_email():
+        why = "this server cannot send email yet"
+    else:
+        sent = send_set_password_link(email)
+        why = None if sent else "the new address cannot get mail"
+        frappe.db.commit()
+    return {"old": old, "owner": email, "changed": True, "sent": sent, "why": why}
 
 
 def _health(args):
@@ -187,7 +284,8 @@ def _drain_jobs(args):
 
 COMMANDS = {"company": _company, "screens": _screens, "enable": _enable, "passwords": _passwords,
             "apply": _apply, "health": _health, "mark": _mark, "drain_jobs": _drain_jobs, "owner_email": _owner_email,
-            "admin_password": _admin_password, "owner_link": _owner_link, "owner_password": _owner_password}
+            "admin_password": _admin_password, "owner_link": _owner_link, "owner_password": _owner_password,
+            "owner_sign_in": _owner_sign_in}
 
 
 def main(site, command, raw):

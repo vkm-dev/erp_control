@@ -125,7 +125,7 @@ def tenant_record(slug, plan, status, trial_ends=None, paid_until=None, max_user
 
 
 ACTIONS = ("create", "apply", "pause", "resume", "close", "health", "backup", "admin_password",
-           "owner_link", "owner_password")
+           "owner_link", "owner_password", "owner_sign_in")
 REMINDER_DAYS = (7, 3, 1)  # days before the trial or paid period ends
 
 

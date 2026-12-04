@@ -31,7 +31,7 @@ class TestPrivacyPage(IntegrationTestCase):
         status, html = self.page("privacy")
         self.assertEqual(status, 200)
         for words in ("Privacy notice", "Digital Personal Data Protection Act, 2023", "Oracle Cloud, Mumbai",
-                      "35 days", "about one year", "Cloudflare", "Brevo", "within 30 days", "support@deskanion.com",
+                      "15 days", "about one year", "Cloudflare", "Brevo", "within 30 days", "support@deskanion.com",
                       "We do not sell data", "We never delete a shop's data on our own"):
             self.assertIn(words, html)
         self.assertIn('name="robots" content="noindex"', html)

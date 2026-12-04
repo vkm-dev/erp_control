@@ -39,6 +39,30 @@ class TestQueue(ControlCase):
         self.assertEqual((enqueue.call_args.args[0], kwargs["queue"], kwargs["action_name"]), ("erp_control.ops.run_action", "long", name))
         self.assertTrue(kwargs["enqueue_after_commit"])
 
+    def test_send_changes_goes_on_the_short_queue(self):
+        """2026-12-03: Send changes waited behind every shop's long jobs on the one long worker."""
+        self.assertEqual([ops.action_queue(a) for a in ("create", "backup", "apply", "pause", "owner_password", "health")],
+                         ["long", "long", "short", "short", "short", "short"])
+
+    def test_panel_shows_progress_of_the_open_action(self):
+        t = tenant(owner_email="ramesh@sharma.example.com").insert()
+        t.db_set("provisioned", 1)
+        with mock.patch.object(frappe, "enqueue"):
+            name = ops.queue_action(t.name, "apply")
+        job = mock.Mock(**{"get_position.return_value": 2})
+        with mock.patch("frappe.utils.background_jobs.get_job", return_value=job):
+            state = ops.panel_state(t.name)["open"]
+        self.assertEqual((state["name"], state["ahead"]), (name, 2))
+        self.assertGreaterEqual(state["seconds"], 0)
+        frappe.db.set_value("Tenant Action", name, {"status": "running", "started": frappe.utils.now_datetime()})
+        frappe.flags.erp_control_action = name
+        try:
+            ops._show_step("apply")
+        finally:
+            frappe.flags.erp_control_action = None
+        self.assertEqual(ops.panel_state(t.name)["open"]["step"], "Sending plan, features, Owner email and shop name")
+        frappe.cache.delete_value(f"erp_control_step::{name}")
+
     def test_order_rules(self):
         t = tenant().insert()
         with mock.patch.object(frappe, "enqueue"):
@@ -514,7 +538,8 @@ class TestOwnerOnlyCreate(ControlCase):
         self.assertTrue(ops.panel_state(t.name)["has_owner_password"])
         self.assertNotIn(secret, frappe.as_json(ops.panel_state(t.name)))
         self.assertNotIn(secret, frappe.as_json(frappe.get_doc("Tenant", t.name).as_dict()))
-        self.assertEqual(ops.show_owner_password(t.name), secret)
+        self.assertEqual(shop.call_args.kwargs["owner_email"], "ramesh@sharma.example.com")
+        self.assertEqual(ops.show_owner_password(t.name), {"owner": "ramesh@sharma.example.com", "password": secret})
         with self.assertRaises(frappe.ValidationError):
             ops.show_owner_password(t.name)  # only once
         self.assertFalse(ops.panel_state(t.name)["has_owner_password"])
@@ -570,3 +595,109 @@ class TestShopOwnerCommands(IntegrationTestCase):
             self.assertEqual(shop_runner._owner_password({}), {"owner": "ramesh@sharma.example.com"})
         update.assert_called_once_with("ramesh@sharma.example.com", "abcd-efgh-jkmn")
         clear.assert_called_once_with(user="ramesh@sharma.example.com", force=True)
+
+    @NEEDS_MANDI
+    def test_owner_password_moves_the_placeholder_to_the_page_email_first(self):
+        """2026-12-03: the email had not reached the shop, so the password went to the placeholder."""
+        from erp_control import shop_runner
+        with mock.patch.dict("os.environ", {"ERP_CONTROL_SECRET": "abcd-efgh-jkmn"}), \
+                mock.patch("erp_mandi.shop_setup.set_owner_email") as move, \
+                mock.patch("erp_mandi.staff.owner_user", return_value="ramesh@example.com"), \
+                mock.patch("frappe.utils.password.update_password") as update, \
+                mock.patch("frappe.sessions.clear_sessions"), mock.patch.object(frappe.db, "commit"):
+            self.assertEqual(shop_runner._owner_password({"owner_email": "ramesh@example.com"}), {"owner": "ramesh@example.com"})
+        move.assert_called_once_with(frappe.local.site, "ramesh@example.com")
+        update.assert_called_once_with("ramesh@example.com", "abcd-efgh-jkmn")
+        with mock.patch.dict("os.environ", {"ERP_CONTROL_SECRET": "abcd-efgh-jkmn"}), \
+                mock.patch("erp_mandi.shop_setup.set_owner_email", side_effect=ValueError("in use")), \
+                mock.patch("erp_mandi.staff.owner_user", return_value="owner@t072.placeholder"), \
+                mock.patch("frappe.utils.password.update_password"), \
+                mock.patch("frappe.sessions.clear_sessions"), mock.patch.object(frappe.db, "commit"):
+            # Address taken by another user: not touched; the result names the real sign-in.
+            self.assertEqual(shop_runner._owner_password({"owner_email": "ramesh@example.com"}), {"owner": "owner@t072.placeholder"})
+
+
+class TestShopNameSentToShop(ControlCase):
+    """2026-12-03: a shop name changed on the client page reaches the shop (its Company is renamed)."""
+
+    def test_apply_sends_the_shop_name(self):
+        t = tenant(owner_email="ramesh@sharma.example.com").insert()
+        with mock.patch.object(ops, "shop", return_value={"changed": ["shop_name"]}) as shop:
+            ops._apply(t)
+        self.assertEqual(shop.call_args.kwargs["shop_name"], t.shop_name)
+        with mock.patch.object(ops, "shop", return_value={"changed": [], "shop_name_skipped": "in use"}):
+            self.assertIn("Shop name NOT changed in the shop: in use", ops._apply(t)[0])
+
+    def test_rename_only_when_one_company_and_name_differs(self):
+        from erp_control import shop_runner
+        with mock.patch.object(frappe, "get_all", return_value=["Sharma Mandi"]), \
+                mock.patch("frappe.model.rename_doc.rename_doc") as rename:
+            self.assertEqual(shop_runner._rename_shop("Sharma Mandi"), (False, None))
+            self.assertEqual(shop_runner._rename_shop("  "), (False, None))
+        rename.assert_not_called()
+        with mock.patch.object(frappe, "get_all", return_value=["A", "B"]):
+            self.assertEqual(shop_runner._rename_shop("C"), (False, "this shop has more than one company"))
+
+    def test_owner_link_moves_the_placeholder_first(self):
+        from erp_control import shop_runner
+        with mock.patch.object(shop_runner, "_move_owner_email") as move, \
+                mock.patch("erp_mandi.staff.owner_user", return_value="ramesh@example.com"), \
+                mock.patch("erp_mandi.shop_setup.can_send_email", return_value=False):
+            self.assertEqual(shop_runner._owner_link({"owner_email": "ramesh@example.com"})["owner"], "ramesh@example.com")
+        move.assert_called_once_with("ramesh@example.com")
+
+
+class TestChangeOwnerSignIn(ControlCase):
+    """2026-12-03: the owner asks for a new sign-in email after using the shop."""
+
+    def test_panel_sends_the_page_email_and_says_what_happened(self):
+        t = tenant(owner_email="ramesh.new@example.com").insert()
+        result = {"old": "ramesh@example.com", "owner": "ramesh.new@example.com", "changed": True, "sent": True, "why": None}
+        with mock.patch.object(ops, "shop", return_value=result) as shop:
+            words, _ = ops._owner_sign_in(t)
+        self.assertEqual((shop.call_args.args[1], shop.call_args.kwargs), ("owner_sign_in", {"email": "ramesh.new@example.com"}))
+        self.assertIn("from ramesh@example.com to ramesh.new@example.com", words)
+        self.assertIn("same password", words)
+        with mock.patch.object(ops, "shop", return_value={**result, "changed": False, "owner": "ramesh.new@example.com"}):
+            self.assertIn("Nothing to change", ops._owner_sign_in(t)[0])
+        with mock.patch.object(ops, "shop", return_value={**result, "sent": False, "why": "this server cannot send email yet"}):
+            self.assertIn("No link sent", ops._owner_sign_in(t)[0])
+        self.assertEqual(ops.action_queue("owner_sign_in"), "short")
+
+    def test_needs_a_real_email_on_the_page(self):
+        t = tenant(owner_email="ramesh.new@example.com").insert()
+        t.owner_email = "owner@t072.example.invalid"
+        with mock.patch.object(ops, "shop") as shop, self.assertRaises(ops.StepFailed):
+            ops._owner_sign_in(t)
+        shop.assert_not_called()
+
+    @NEEDS_MANDI
+    def test_shop_refuses_bad_or_taken_addresses_and_renames_otherwise(self):
+        from erp_control import shop_runner
+        owner = mock.patch("erp_mandi.staff.owner_user", return_value="ramesh@example.com")
+        with owner, mock.patch("frappe.model.rename_doc.rename_doc") as rename, \
+                mock.patch.object(frappe, "get_all", return_value=["ramesh@example.com", "other@example.com"]), \
+                self.assertRaises(RuntimeError) as two:
+            shop_runner._owner_sign_in({"email": "ramesh.new@example.com"})
+        self.assertIn("more than one Owner", str(two.exception))
+        rename.assert_not_called()
+        owner = mock.patch("erp_mandi.staff.owner_user", return_value="ramesh@example.com")
+        one_owner = mock.patch.object(frappe, "get_all", return_value=["ramesh@example.com"])
+        with owner, mock.patch("frappe.model.rename_doc.rename_doc") as rename:
+            for bad in ("", "not-an-email", "owner@t072.example.invalid"):
+                with self.assertRaises(RuntimeError):
+                    shop_runner._owner_sign_in({"email": bad})
+            with mock.patch.object(frappe.db, "exists", return_value=True), self.assertRaises(RuntimeError):
+                shop_runner._owner_sign_in({"email": "cashier@example.com"})  # another person's sign-in
+            self.assertFalse(shop_runner._owner_sign_in({"email": "Ramesh@Example.com"})["changed"])
+        rename.assert_not_called()
+        with owner, one_owner, mock.patch("frappe.model.rename_doc.rename_doc") as rename, \
+                mock.patch("erp_mandi.audit.record") as record, \
+                mock.patch("erp_mandi.shop_setup.can_send_email", return_value=True), \
+                mock.patch("erp_mandi.staff.send_set_password_link", return_value=True) as send, \
+                mock.patch.object(frappe.db, "commit"):
+            out = shop_runner._owner_sign_in({"email": "ramesh.new@example.com"})
+        rename.assert_called_once_with("User", "ramesh@example.com", "ramesh.new@example.com", show_alert=False, ignore_permissions=True)
+        send.assert_called_once_with("ramesh.new@example.com")
+        self.assertEqual(record.call_args.args[0], "Owner sign-in email changed")
+        self.assertEqual((out["changed"], out["sent"]), (True, True))
