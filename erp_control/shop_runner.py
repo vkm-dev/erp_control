@@ -86,7 +86,19 @@ def _apply(args):
         frappe.db.rollback()
         name_skipped = str(error)[:200]
     frappe.clear_cache()
-    return {"changed": changed, "two_step_skipped": skipped, "shop_name_skipped": name_skipped}
+    numbers = None
+    try:  # T-092: switch the bill number format now if the shop has no number in its current one yet
+        for key in ("erp_mandi_numbers",):  # the format written to the file just above
+            if key in wanted:
+                frappe.local.conf[key] = wanted[key]
+        from erp_mandi.numbers import _on, after_panel_change
+        if _on():
+            numbers = after_panel_change()
+            frappe.db.commit()
+    except Exception as error:  # noqa: BLE001 - reported to the panel, never fails Pause/Resume
+        frappe.db.rollback()
+        numbers = {"error": str(error)[:200]}
+    return {"changed": changed, "two_step_skipped": skipped, "shop_name_skipped": name_skipped, "numbers": numbers}
 
 
 def _owner_email(args):

@@ -329,3 +329,20 @@ class TestShortCode(ControlCase):
         t.save()
         self.assertEqual(t.abbr, "SHRM")
 
+
+
+class TestNumberFormat(ControlCase):
+    """T-092: bill number format on the client record, checked by the GST rule (16 characters)."""
+
+    def test_default_and_checks(self):
+        t = tenant("t092-numbers", abbr="SHARMA")
+        t.insert()
+        self.assertEqual((t.number_style, t.number_code), ("slash", "SHA"))  # slash by default; shortened to fit
+        self.assertEqual(t.number_format(), {"style": "slash", "code": "SHA"})
+        t.number_code = "SHARMA"
+        with self.assertRaises(frappe.ValidationError):
+            t.save()
+        t.reload()
+        t.number_style, t.number_code = "slash", "sm"
+        t.save()
+        self.assertEqual(t.number_code, "SM")

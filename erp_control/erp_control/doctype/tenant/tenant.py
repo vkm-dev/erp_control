@@ -41,6 +41,7 @@ class Tenant(Document):
         if problem:
             frappe.throw(_(problem), title=_("Address name"))
         self.set_short_code()
+        self.set_number_format()
         if not (self.provisioned and self.site_name):  # a created shop keeps its address
             self.site_name = shop_site(self.slug)
         plan = frappe.get_cached_doc("Tenant Plan", self.plan)
@@ -79,6 +80,20 @@ class Tenant(Document):
         if (self.is_new() or self.has_value_changed("abbr")) and self.abbr in {o.upper() for o in others if o}:
             frappe.throw(_("Short code {0} is used by another shop. Try {1}.").format(
                 self.abbr, rules.short_code(self.abbr, others)), title=_("Short code"))
+
+    def set_number_format(self):
+        """T-092: bill number format sent to the shop (GST rule: at most 16 characters). Empty code: the short
+        code, shortened to fit."""
+        from erp_mandi import numbers
+
+        self.number_style = self.number_style or "slash"
+        self.number_code = (self.number_code or "").strip().upper() or numbers.default_code(self.abbr, self.number_style)
+        problem = numbers.problem(self.number_style, self.number_code)
+        if problem:
+            frappe.throw(_(problem), title=_("Bill number format"))
+
+    def number_format(self):
+        return {"style": self.number_style or "slash", "code": self.number_code}
 
     def on_update(self):
         if self.provisioned:

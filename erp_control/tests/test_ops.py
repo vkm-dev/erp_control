@@ -701,3 +701,14 @@ class TestChangeOwnerSignIn(ControlCase):
         send.assert_called_once_with("ramesh.new@example.com")
         self.assertEqual(record.call_args.args[0], "Owner sign-in email changed")
         self.assertEqual((out["changed"], out["sent"]), (True, True))
+
+class TestNumberWords(unittest.TestCase):
+    """T-092: the panel says what the shop did with the bill number format."""
+
+    def test_words(self):
+        self.assertEqual(ops._number_words(None), "")
+        self.assertIn("FD/26-27/00001", ops._number_words({"now": "FD/26-27/00001", "from": None}))
+        later = ops._number_words({"now": "DM-2627-00001", "from": "2027-04-01", "later": "FD/27-28/00001"})
+        self.assertIn("2027-04-01", later)
+        self.assertIn("FD/27-28/00001", later)
+        self.assertIn("NOT checked", ops._number_words({"error": "x"}))

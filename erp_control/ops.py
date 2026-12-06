@@ -319,7 +319,8 @@ def _owner_sign_in(t):
 def _apply(t):
     t.db_set("needs_apply", 0, update_modified=False)  # cleared first: a change during the send sets it again
     features = t.resolved_features()
-    result = shop(t.site_name, "apply", tenant=t.tenant_record(), config=rules.config_for_features(features),
+    config = {**rules.config_for_features(features), "erp_mandi_numbers": t.number_format()}  # T-092
+    result = shop(t.site_name, "apply", tenant=t.tenant_record(), config=config,
                   two_step=t.two_step, owner_email=t.owner_email, shop_name=t.shop_name)
     on = [rules.FEATURES[k][0] for k, v in features.items() if v]
     words = "Plan, features and sign-in settings sent to the shop; they take effect within a minute."
@@ -329,8 +330,21 @@ def _apply(t):
         words += f" Shop name changed to {t.shop_name}: ask the staff to reload their screens."
     if result.get("shop_name_skipped"):
         words += f" Shop name NOT changed in the shop: {result['shop_name_skipped']}."
+    words += _number_words(result.get("numbers"))
     return (words, {"status": t.status, "features_on": on, "changed": result["changed"],
                     "two_step_skipped": result.get("two_step_skipped")})
+
+
+def _number_words(n):
+    """T-092: what the shop did with the bill number format, in plain words."""
+    if not n:
+        return ""
+    if n.get("error"):
+        return f" Bill number format NOT checked: {n['error']}."
+    if n.get("from"):
+        return (f" Bill numbers stay like {n['now']} for this year (the shop already has numbers in it);"
+                f" the new format starts on {n['from']} ({n['later']}).")
+    return f" Bill numbers: {n['now']}."
 
 
 def _set_status(t, status, words, reason=None):

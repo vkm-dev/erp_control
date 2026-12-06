@@ -36,6 +36,8 @@
   "sec_shop",
   "abbr",
   "mandi_tax_percent",
+  "number_style",
+  "number_code",
   "sells",
   "cb3",
   "two_step",
@@ -246,6 +248,21 @@
    "description": "Starting rate for a new shop. After the shop is made, the Owner changes it in Shop settings (it is not sent again)."
   },
   {
+   "default": "slash",
+   "fieldname": "number_style",
+   "fieldtype": "Select",
+   "label": "Bill number format",
+   "options": "slash\ndash",
+   "description": "T-092, GST rule (16 characters, new series every 1 April). slash (default, user 2026-12-05): DM/26-27/00010, returns DM/CN26-27/0001, receipts DM/R26-27/00001. dash: DM-2627-00010. Send changes: the new format starts at once if the shop has no bill, payment or entry numbered in its current format this year; otherwise from the next 1 April (the message says which)."
+  },
+  {
+   "fieldname": "number_code",
+   "fieldtype": "Data",
+   "label": "Number code",
+   "length": 6,
+   "description": "Letters at the start of every bill number. Leave empty: the short code, shortened so every number fits in 16 characters."
+  },
+  {
    "default": "Vegetables and fruits",
    "fieldname": "sells",
    "fieldtype": "Select",
@@ -357,7 +374,7 @@
    "link_fieldname": "tenant"
   }
  ],
- "modified": "2026-11-30 19:00:00.000000",
+ "modified": "2026-12-05 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Erp Control",
  "name": "Tenant",
