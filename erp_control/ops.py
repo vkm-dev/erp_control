@@ -319,7 +319,8 @@ def _owner_sign_in(t):
 def _apply(t):
     t.db_set("needs_apply", 0, update_modified=False)  # cleared first: a change during the send sets it again
     features = t.resolved_features()
-    config = {**rules.config_for_features(features), "erp_mandi_numbers": t.number_format()}  # T-092
+    config = {**rules.config_for_features(features), "erp_mandi_numbers": t.number_format(),  # T-092
+              "erp_mandi_units": t.units_config()}  # T-095
     result = shop(t.site_name, "apply", tenant=t.tenant_record(), config=config,
                   two_step=t.two_step, owner_email=t.owner_email, shop_name=t.shop_name)
     on = [rules.FEATURES[k][0] for k, v in features.items() if v]

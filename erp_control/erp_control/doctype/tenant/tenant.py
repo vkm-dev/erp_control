@@ -42,6 +42,7 @@ class Tenant(Document):
             frappe.throw(_(problem), title=_("Address name"))
         self.set_short_code()
         self.set_number_format()
+        self.set_unit_sizes()
         if not (self.provisioned and self.site_name):  # a created shop keeps its address
             self.site_name = shop_site(self.slug)
         plan = frappe.get_cached_doc("Tenant Plan", self.plan)
@@ -91,6 +92,25 @@ class Tenant(Document):
         problem = numbers.problem(self.number_style, self.number_code)
         if problem:
             frappe.throw(_(problem), title=_("Bill number format"))
+
+    def set_unit_sizes(self):
+        """T-095: typical unit sizes and weight-check % for this client (the shop's own values win)."""
+        from erp_mandi import units
+
+        try:
+            sizes = units.parse_panel_text(self.unit_sizes)
+            pct = units.parse_tolerance(self.unit_tolerance)
+        except units.UnitError as exc:
+            frappe.throw(_(str(exc)), title=_("Unit sizes"))
+        self.unit_sizes = "\n".join(f"{k} = {v:f}" for k, v in sizes.items())
+        self.unit_tolerance = format(pct, "f") if pct is not None else ""
+
+    def units_config(self):
+        """Sent to the shop as site config erp_mandi_units (Send changes)."""
+        from erp_mandi import units
+
+        return {"sizes": {k: format(v, "f") for k, v in units.parse_panel_text(self.unit_sizes).items()},
+                "tolerance": self.unit_tolerance or ""}
 
     def number_format(self):
         return {"style": self.number_style or "slash", "code": self.number_code}

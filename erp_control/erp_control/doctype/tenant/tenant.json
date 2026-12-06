@@ -39,6 +39,8 @@
   "number_style",
   "number_code",
   "sells",
+  "unit_sizes",
+  "unit_tolerance",
   "cb3",
   "two_step",
   "sec_features",
@@ -272,6 +274,18 @@
    "read_only_depends_on": "eval:doc.provisioned"
   },
   {
+   "fieldname": "unit_sizes",
+   "fieldtype": "Small Text",
+   "label": "Unit sizes (Kg)",
+   "description": "One per line, e.g. Crate = 18. Empty = built-in sizes (Dozen 1.5, Crate 18, Piece 0.25, Box 10, Bag 50, Bunch 0.5). The shop's own size (Owner, Shop settings) wins over this."
+  },
+  {
+   "fieldname": "unit_tolerance",
+   "fieldtype": "Data",
+   "label": "Weight check (%)",
+   "description": "A weighed unit this far from its usual size shows a hint on the bill (never blocks). Empty = 30."
+  },
+  {
    "fieldname": "cb3",
    "fieldtype": "Column Break"
   },
@@ -374,7 +388,7 @@
    "link_fieldname": "tenant"
   }
  ],
- "modified": "2026-12-05 12:00:00.000000",
+ "modified": "2026-12-06 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Erp Control",
  "name": "Tenant",
