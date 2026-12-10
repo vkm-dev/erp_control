@@ -10,7 +10,7 @@ Runs after install and after every migrate (safe to repeat).
 
 import frappe
 
-from erp_control import rules
+from erp_control import brand, rules
 
 TRIAL_PLAN = "Free trial"
 
@@ -58,6 +58,7 @@ def ensure_paid_plans():
 
 def seed():
     finish_setup_wizard()
+    brand.apply()
     trial = seed_trial_plan()
     ensure_paid_plans()
     return trial

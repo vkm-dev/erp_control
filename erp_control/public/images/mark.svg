@@ -1,6 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Shop">
-  <rect width="64" height="64" rx="14" fill="#171717"/>
-  <path d="M32 14c4 0 7 2.5 8 6-3.5-.6-6.5.4-8 3-1.5-2.6-4.5-3.6-8-3 1-3.5 4-6 8-6z" fill="#4ade80"/>
-  <path d="M14 27h36l-4 21a4 4 0 0 1-4 3H22a4 4 0 0 1-4-3z" fill="#fafafa"/>
-  <path d="M22 33h20M21 40h22" stroke="#171717" stroke-width="3" stroke-linecap="round"/>
-</svg>

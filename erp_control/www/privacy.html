@@ -1,6 +1,6 @@
 {% extends "templates/web.html" %}
 
-{% block favicon %}<link rel="icon" href="/assets/erp_control/images/mark.svg" type="image/svg+xml">{% endblock %}
+{% block favicon %}<link rel="icon" href="/assets/erp_control/images/brand/deskanion-favicon.svg" type="image/svg+xml">{% endblock %}
 {# Public pages of the panel: no Frappe navbar ("Login") or "Built on Frappe" footer (T-079). #}
 {% block navbar %}{% endblock %}
 {% block footer %}{% endblock %}
@@ -11,6 +11,9 @@
 <meta name="robots" content="noindex">
 <style>
 	.privacy { max-width: 44rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.6; }
+	.privacy .brand { display: inline-block; margin-bottom: 1.5rem; }
+	.privacy h1 { margin-top: 0; }
+	.privacy .brand img { display: block; height: 2.5rem; width: auto; }
 	.privacy h1 { font-size: 1.7rem; margin-bottom: .25rem; }
 	.privacy h2 { font-size: 1.15rem; margin: 1.75rem 0 .4rem; }
 	.privacy .intro { margin-top: .5rem; font-size: 1rem; color: var(--text-muted); }
@@ -24,6 +27,7 @@
 
 {% block page_content %}
 <div class="privacy">
+	<a class="brand" href="/start"><img src="/assets/erp_control/images/brand/deskanion-logo.svg" alt="Deskanion" width="165" height="40"></a>
 	<h1>{{ _("Privacy notice") }}</h1>
 	<p class="intro">{{ _("How we look after the data of shops that use our billing and stock software. Last updated {0}.").format(updated) }}</p>
 

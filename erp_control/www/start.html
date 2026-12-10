@@ -1,6 +1,6 @@
 {% extends "templates/web.html" %}
 
-{% block favicon %}<link rel="icon" href="/assets/erp_control/images/mark.svg" type="image/svg+xml">{% endblock %}
+{% block favicon %}<link rel="icon" href="/assets/erp_control/images/brand/deskanion-favicon.svg" type="image/svg+xml">{% endblock %}
 {# Public pages of the panel: no Frappe navbar ("Login") or "Built on Frappe" footer (T-079). #}
 {% block navbar %}{% endblock %}
 {% block footer %}{% endblock %}
@@ -11,6 +11,9 @@
 {% if turnstile_key %}<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>{% endif %}
 <style>
 	.signup { max-width: 30rem; margin: 2rem auto; padding: 0 1rem; }
+	.signup .brand { display: inline-block; margin-bottom: 1.5rem; }
+	.signup h1 { margin-top: 0; }
+	.signup .brand img { display: block; height: 2.5rem; width: auto; }
 	.signup h1 { font-size: 1.6rem; margin-bottom: .25rem; }
 	.signup .lead { color: var(--text-muted); margin-bottom: 1.5rem; }
 	.signup label { display: block; font-weight: 600; margin: 1rem 0 .3rem; }
@@ -27,6 +30,7 @@
 
 {% block page_content %}
 <div class="signup">
+	<a class="brand" href="/start"><img src="/assets/erp_control/images/brand/deskanion-logo.svg" alt="Deskanion" width="165" height="40"></a>
 	{% if not open %}
 	<h1>{{ _("Free trials are not open right now") }}</h1>
 	<p class="lead">{{ _("Please call us to start.") }} {{ support }}</p>
