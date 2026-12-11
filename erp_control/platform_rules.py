@@ -86,10 +86,28 @@ RULES = [
          "why": "Owners choose it; security that silently turns off is worse than none.",
          "example": "Client page → two-step on for that shop.",
          "source": "ADR-056, ADR-046"},
-        {"rule": "Only the Owner changes a customer's mobile number (customer page → Change mobile). Other staff only see it.",
-         "why": "Shared khata statements open with the last 4 digits of that mobile; a change must be deliberate and traceable.",
-         "example": "Who did what: 'Annapurna Restaurant: mobile …3333 to …4455' (only the last 4 digits are kept).",
-         "source": "ADR-060"},
+        {"rule": "Only the Owner changes a customer's name, mobile, email, address, credit limit or Stopped (customer page → "
+                 "Edit details, the same boxes as Add customer). Other staff only see them. A mobile can be changed, not removed. "
+                 "Shop users see no ERPNext tabs or right sidebar on the customer page.",
+         "why": "Shared khata statements open with the last 4 digits of that mobile; a change must be deliberate and traceable. "
+                "One box with the Add customer fields, not ERPNext's tabs, so adding and changing look the same.",
+         "example": "Who did what: 'Annapurna Restaurant: address, mobile changed, mobile now …4455' (only the last 4 digits are kept).",
+         "source": "ADR-060, shop feedback 2026-12-11"},
+        {"rule": "Only the Owner can delete a customer, and only one with no entries at all (no bill, even draft or "
+                 "cancelled, no payment, no old balance, no join). The name is typed to confirm. Any other customer is Stopped instead.",
+         "why": "A customer added by mistake clutters every search; a real customer's history must never disappear.",
+         "example": "Who did what: 'Ramesh Yadav (Ramesh Yadav) deleted: made by mistake, no entries'. Earlier rows about it stay.",
+         "source": "User 2026-12-11"},
+        {"rule": "A Stopped customer gets no new bills and cannot pay in either (ERPNext blocks every entry) until switched back.",
+         "why": "Stopped is a full switch-off; to collect money from them, switch them back on first.",
+         "example": "Edit details → untick Stopped → Take payment.",
+         "source": "ERPNext rule, shop feedback 2026-12-11"},
+        {"rule": "The Owner can type a new customer's old khata balance in the Add customer box (owes us or paid ahead, "
+                 "last bill date, where it comes from). It is saved as that customer's Opening khata entry; if it fails, "
+                 "the customer is still added and the balance is entered on Opening khata.",
+         "why": "Shops add old customers one by one too, not only from Excel; a second screen for the balance was easy to forget.",
+         "example": "Add customer → Ramesh, Old khata amount 1500, Owes us → Opening khata shows ✓ ₹1,500.00 for Ramesh.",
+         "source": "Shop feedback 2026-12-11"},
         {"rule": "Only the Owner adds customers from Excel (Customers → Upload from Excel), at most 300 per file. "
                  "If any row has a problem nothing is added; a name or mobile already in the list is skipped.",
          "why": "Half an upload is hard to find and fix; skipping known customers makes uploading the same file again safe.",
