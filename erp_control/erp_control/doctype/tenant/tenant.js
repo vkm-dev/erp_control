@@ -56,9 +56,22 @@ const ACTION_WORDS = {
 	owner_password: __("New Owner password"), owner_sign_in: __("Change Owner sign-in email"),
 };
 
+// Plain words where Frappe shows stored names (2026-12-11, UI review): the read-only Status box shows
+// "Free trial" (not "trial"), and the History links say "Action log" / "Payments" (not the table names).
+const HISTORY_WORDS = { "Tenant Action": __("Action log"), "Tenant Payment": __("Payments") };
+function plain_words(frm) {
+	frm.set_df_property("status", "options",
+		Object.keys(SHOP_STATUS).map((value) => ({ value, label: SHOP_STATUS[value][0] })));
+	const relabel = () => Object.entries(HISTORY_WORDS).forEach(([doctype, words]) =>
+		frm.$wrapper.find(`.document-link-badge[data-doctype="${doctype}"] .badge-link`).text(words));
+	relabel();
+	setTimeout(relabel, 300);
+}
+
 frappe.ui.form.on("Tenant", {
 	refresh(frm) {
 		clearTimeout(frm.erp_poll);
+		plain_words(frm);
 		const [words, colour] = SHOP_STATUS[frm.doc.status] || [frm.doc.status, "gray"];
 		frm.page.set_indicator(frm.doc.provisioned || frm.is_new() ? words : __("Not created yet"), frm.doc.provisioned ? colour : "gray");
 		if (frm.is_new()) {
@@ -142,40 +155,40 @@ function draw_panel(frm, state) {
 		}
 	}
 
+	// 2026-12-11 (UI review): one "Sign-ins" menu for the Administrator, the Owner and the handed-over
+	// details, so the header has room for the shop's name (it was cut to "Tenai" under 8 buttons).
+	const signins = __("Sign-ins");
 	if (doc.provisioned) {
-		const group = __("Administrator");
-		if (state.has_admin_password) frm.add_custom_button(__("Show password"), () => show_admin_password(frm), group);
+		if (state.has_admin_password) frm.add_custom_button(__("Administrator: show password"), () => show_admin_password(frm), signins);
 		if (!state.open) {
-			frm.add_custom_button(SHOP_ACTIONS.admin_password.label, () => run_action(frm, "admin_password"), group);
+			frm.add_custom_button(__("Administrator: {0}", [SHOP_ACTIONS.admin_password.label]), () => run_action(frm, "admin_password"), signins);
 		}
 	}
 
 	if (doc.provisioned && doc.status !== "closed") {
-		const group = __("Owner sign-in");
 		if (state.has_owner_password) {
-			frm.add_custom_button(__("Show new Owner password (once)"), () => show_owner_password(frm), group);
+			frm.add_custom_button(__("Owner: show new password (once)"), () => show_owner_password(frm), signins);
 		}
 		if (!state.open) {
-			frm.add_custom_button(SHOP_ACTIONS.owner_link.label, () => run_action(frm, "owner_link"), group);
-			frm.add_custom_button(SHOP_ACTIONS.owner_password.label, () => run_action(frm, "owner_password"), group);
-			frm.add_custom_button(SHOP_ACTIONS.owner_sign_in.label, () => run_action(frm, "owner_sign_in"), group);
+			frm.add_custom_button(__("Owner: {0}", [SHOP_ACTIONS.owner_link.label]), () => run_action(frm, "owner_link"), signins);
+			frm.add_custom_button(__("Owner: {0}", [SHOP_ACTIONS.owner_password.label]), () => run_action(frm, "owner_password"), signins);
+			frm.add_custom_button(__("Owner: {0}", [SHOP_ACTIONS.owner_sign_in.label]), () => run_action(frm, "owner_sign_in"), signins);
 		}
 	}
 
 	if (state.has_logins) {
-		const group = __("Sign-in details");
-		frm.add_custom_button(__("Show"), () => show_logins(frm), group);
-		frm.add_custom_button(__("Forget (after handing over)"), () => forget_logins(frm), group);
+		frm.add_custom_button(__("Sign-in details: show"), () => show_logins(frm), signins);
+		frm.add_custom_button(__("Sign-in details: forget (after handing over)"), () => forget_logins(frm), signins);
 	}
 	if (doc.provisioned && doc.status !== "closed") {
 		frm.add_custom_button(__("Record payment"), () => frappe.new_doc("Tenant Payment", { tenant: doc.name }));
 	}
 	if (doc.provisioned) {
-		frm.add_custom_button(__("Open shop"), () => window.open(shop_url(doc), "_blank", "noopener"));
+		frm.add_custom_button(__("Open shop"), () => window.open(shop_url(doc), "_blank", "noopener"), __("Shop"));
 	}
 	if (!frm.is_new() && doc.status !== "closed") {
 		// T-077: a special price for this one shop (also before Create shop).
-		frm.add_custom_button(__("Special price"), () => special_price(frm));
+		frm.add_custom_button(__("Special price"), () => special_price(frm), __("Shop"));
 	}
 }
 

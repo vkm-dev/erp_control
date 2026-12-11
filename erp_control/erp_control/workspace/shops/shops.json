@@ -1,6 +1,6 @@
 {
  "charts": [],
- "content": "[{\"id\": \"blk1\", \"type\": \"header\", \"data\": {\"text\": \"\\u003cspan class=\\\"h4\\\"\\u003e\\u003cb\\u003eNeeds attention\\u003c/b\\u003e\\u003c/span\\u003e\", \"col\": 12}}, {\"id\": \"blk2\", \"type\": \"paragraph\", \"data\": {\"text\": \"\\u003cspan class=\\\"text-muted\\\"\\u003eShops to call: payment due, paused, trials that ended unpaid, and sign-ups still on their free trial.\\u003c/span\\u003e\", \"col\": 12}}, {\"id\": \"blk3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Payment due\", \"col\": 3}}, {\"id\": \"blk4\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Paused\", \"col\": 3}}, {\"id\": \"blk5\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Trials not paid\", \"col\": 3}}, {\"id\": \"blk6\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"New sign-ups\", \"col\": 3}}, {\"id\": \"blk7\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"blk8\", \"type\": \"header\", \"data\": {\"text\": \"\\u003cspan class=\\\"h4\\\"\\u003e\\u003cb\\u003eDaily work\\u003c/b\\u003e\\u003c/span\\u003e\", \"col\": 12}}, {\"id\": \"blk9\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Clients\", \"col\": 3}}, {\"id\": \"blk10\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Payments\", \"col\": 3}}, {\"id\": \"blk11\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Action log\", \"col\": 3}}, {\"id\": \"blk12\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"blk13\", \"type\": \"header\", \"data\": {\"text\": \"\\u003cspan class=\\\"h4\\\"\\u003e\\u003cb\\u003eSetup\\u003c/b\\u003e\\u003c/span\\u003e\", \"col\": 12}}, {\"id\": \"blk14\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Plans\", \"col\": 3}}, {\"id\": \"blk15\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Settings\", \"col\": 3}}]",
+ "content": "[{\"id\": \"nc1\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Open shops\", \"col\": 3}}, {\"id\": \"nc2\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"On free trial\", \"col\": 3}}, {\"id\": \"nc3\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Payment due\", \"col\": 3}}, {\"id\": \"nc4\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Paused\", \"col\": 3}}, {\"id\": \"nc_sp\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"blk1\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Needs attention</b></span>\", \"col\": 12}}, {\"id\": \"blk2\", \"type\": \"paragraph\", \"data\": {\"text\": \"<span class=\\\"text-muted\\\">Shops to call: payment due, paused, trials that ended unpaid, and sign-ups still on their free trial.</span>\", \"col\": 12}}, {\"id\": \"blk3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Payment due\", \"col\": 3}}, {\"id\": \"blk4\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Paused\", \"col\": 3}}, {\"id\": \"blk5\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Trials not paid\", \"col\": 3}}, {\"id\": \"blk6\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"New sign-ups\", \"col\": 3}}, {\"id\": \"blk7\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"blk8\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Daily work</b></span>\", \"col\": 12}}, {\"id\": \"blk9\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Clients\", \"col\": 3}}, {\"id\": \"blk10\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Payments\", \"col\": 3}}, {\"id\": \"blk11\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Action log\", \"col\": 3}}, {\"id\": \"blk12\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"blk13\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Setup</b></span>\", \"col\": 12}}, {\"id\": \"blk14\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Plans\", \"col\": 3}}, {\"id\": \"blk15\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Settings\", \"col\": 3}}]",
  "creation": "2026-11-26 22:01:35.438554",
  "custom_blocks": [],
  "docstatus": 0,
@@ -13,11 +13,48 @@
  "label": "Shops",
  "link_type": "DocType",
  "links": [],
- "modified": "2026-11-26 23:34:47.032325",
+ "modified": "2026-12-11 13:00:00.000000",
  "modified_by": "Administrator",
  "module": "Erp Control",
  "name": "Shops",
- "number_cards": [],
+ "number_cards": [
+  {
+   "doctype": "Workspace Number Card",
+   "label": "Open shops",
+   "number_card_name": "Shops Open",
+   "parent": "Shops",
+   "parentfield": "number_cards",
+   "parenttype": "Workspace",
+   "idx": 1
+  },
+  {
+   "doctype": "Workspace Number Card",
+   "label": "On free trial",
+   "number_card_name": "Shops On Free Trial",
+   "parent": "Shops",
+   "parentfield": "number_cards",
+   "parenttype": "Workspace",
+   "idx": 2
+  },
+  {
+   "doctype": "Workspace Number Card",
+   "label": "Payment due",
+   "number_card_name": "Shops Payment Due",
+   "parent": "Shops",
+   "parentfield": "number_cards",
+   "parenttype": "Workspace",
+   "idx": 3
+  },
+  {
+   "doctype": "Workspace Number Card",
+   "label": "Paused",
+   "number_card_name": "Shops Paused",
+   "parent": "Shops",
+   "parentfield": "number_cards",
+   "parenttype": "Workspace",
+   "idx": 4
+  }
+ ],
  "owner": "Administrator",
  "public": 1,
  "quick_lists": [],

@@ -28,8 +28,9 @@ scheduler_events = {"daily": ["erp_control.billing.daily"]}
 update_website_context = ["erp_control.login_page.update_website_context"]
 
 
-# ?v=<file time> so a changed sign-in look is seen without a hard refresh (browsers cache /assets 12 h).
-def _login_asset(path):
+# Deskanion UI kit (2026-12-11): the panel uses the SAME shared files as the shops, from erp_core's assets
+# (erp_core is in every image; erp_core/ui_assets.py). panel.css holds only the panel's own screens.
+def _panel_asset(path):
     import os
 
     try:
@@ -39,6 +40,25 @@ def _login_asset(path):
         return path
 
 
-# Sign-in page look and words (2026-12-10), scoped to /login.
-web_include_css = [_login_asset("/assets/erp_control/css/login.css")]
-web_include_js = [_login_asset("/assets/erp_control/js/login_page.js")]
+try:
+    from erp_core import ui_assets as _ui
+
+    _core_css, _core_web_js = _ui.url(_ui.CSS), _ui.url(_ui.WEB_JS)
+    _has_core = True
+except ImportError:  # erp_core missing from the bench: the panel still works, in Frappe's plain look
+    _core_css, _core_web_js = "/assets/erp_core/css/deskanion.css", "/assets/erp_core/js/deskanion_web.js"
+    _has_core = False
+
+app_include_css = [_core_css, _panel_asset("/assets/erp_control/css/panel.css")]
+web_include_css = [_core_css]
+web_include_js = [_core_web_js]
+
+# Deskanion emails (2026-12-11): the panel's emails use the same templates and words as the shops, from
+# erp_core (erp_core/email_layout.py). template_apps lets the panel read erp_core's templates/emails/ even
+# though erp_core is not installed here; list every app installed on the admin site, ours first.
+template_apps = ["erp_control", "erp_core", "frappe"]
+jinja = {"methods": ["erp_control.emails.dk_password_reset_email", "erp_control.emails.dk_sign_in_link_email"]}
+# "Forgot password" subject "Set a new password for Deskanion" (erp_core/user_mail.py). Frappe imports this
+# class directly (no installed-app check, unlike jinja methods), so the panel uses erp_core's class as is.
+# Only when erp_core is there: a missing class would stop every User from loading.
+override_doctype_class = {"User": "erp_core.user_mail.DeskanionUser"} if _has_core else {}

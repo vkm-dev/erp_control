@@ -1,0 +1,66 @@
+/* Admin panel screens (2026-12-11). Only the panel's own layouts live here; fields, buttons, focus and
+   colours come from the shared kit (erp_core/public/css/deskanion.css, loaded first). Tokens: --dk-*. */
+
+/* Shops desk: use the full width (Frappe keeps a workspace to a 900 px column, which left the right
+   side empty), with the four count cards on top. */
+.page-container:has(.editor-js-container) .layout-main-section-wrapper,
+.page-container:has(.editor-js-container) .layout-main-section {
+	max-width: none;
+}
+.page-container:has(.editor-js-container) .desk-page.page-main-content {
+	max-width: 1200px;
+	margin: 0 auto;
+}
+.page-container:has(.editor-js-container) .widget.number-widget-box {
+	min-height: 96px;
+	border: 1px solid var(--dk-line);
+	border-radius: var(--dk-radius-lg);
+	box-shadow: none;
+}
+/* Phones: two count cards a row, so the shortcuts stay near the top. */
+@media (max-width: 575px) {
+	.page-container:has(.editor-js-container) .ce-block:has(.number-widget-box) {
+		flex: 0 0 50%;
+		max-width: 50%;
+	}
+	.page-container:has(.editor-js-container) .widget.number-widget-box { min-height: 72px; }
+}
+.page-container:has(.editor-js-container) .widget.shortcut-widget-box {
+	border: 1px solid var(--dk-line);
+	border-radius: var(--dk-radius);
+	box-shadow: none;
+	min-height: var(--dk-control-h);
+}
+.page-container:has(.editor-js-container) .widget.shortcut-widget-box:hover {
+	border-color: var(--dk-field-border-hover);
+}
+
+/* Panel forms (client page and others): Assign, Attachments, Tags and Share are office tools nobody uses here. */
+.page-container:has(.form-layout) .form-sidebar :is(.form-assignments, .form-attachments, .form-tags, .form-shared) {
+	display: none;
+}
+
+/* Rules page: one card per rule, two columns on wide screens, one on phones. */
+.platform-rules { padding: 0 var(--dk-space-lg) var(--dk-space-xl); }
+.platform-rules .pr-area {
+	font-size: var(--dk-font-md);
+	font-weight: 600;
+	margin: var(--dk-space-xl) 0 var(--dk-space-sm);
+}
+.platform-rules .pr-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--dk-space-md);
+}
+.platform-rules .pr-card {
+	background: var(--dk-card-bg);
+	border: 1px solid var(--dk-line);
+	border-radius: var(--dk-radius-lg);
+	padding: var(--dk-space-md) var(--dk-space-lg);
+	line-height: 1.5;
+}
+.platform-rules .pr-rule { font-weight: 600; margin-bottom: var(--dk-space-xs); }
+.platform-rules .pr-why { color: var(--dk-text-muted); }
+.platform-rules .pr-src { color: var(--dk-text-muted); font-size: var(--dk-font-xs); margin-top: var(--dk-space-xs); }
+@media (max-width: 991px) { .platform-rules .pr-grid { grid-template-columns: 1fr; } }
+@media (max-width: 575px) { .platform-rules { padding-bottom: var(--dk-space-lg); } }

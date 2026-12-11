@@ -1,4 +1,5 @@
-"""Admin panel sign-in page: same look as the shops, own name and line (2026-12-10). Rolled back.
+"""Admin panel public pages: the shops' look (one shared kit in erp_core), the panel's own name, logo and
+line (2026-12-10; shared kit 2026-12-11). Rolled back.
 
 Run: bash deploy/dev.sh test admin.deskanion.localhost erp_control --module erp_control.tests.test_login_page
 """
@@ -18,18 +19,24 @@ class TestLoginPage(IntegrationTestCase):
         frappe.set_user("Administrator")
         frappe.db.rollback()
 
-    def test_panel_sign_in_says_admin_panel(self):
+    def page(self, path):
         frappe.set_user("Guest")
-        set_request(method="GET", path="/login")
-        html = get_response().get_data(as_text=True)
-        self.assertIn('"note": "Sign in to the admin panel."', html)
-        self.assertIn("/assets/erp_control/css/login.css", html)
-        self.assertIn("/assets/erp_control/js/login_page.js", html)
+        set_request(method="GET", path=path)
+        return get_response().get_data(as_text=True)
 
-    def test_same_files_as_the_shops(self):
-        shop = APPS / "erp_core" / "erp_core" / "public"
-        if not shop.exists():
-            self.skipTest("erp_core is not on this bench")
+    def test_panel_sign_in_says_admin_panel(self):
+        html = self.page("/login")
+        self.assertIn('"note": "Sign in to the admin panel."', html)
+        self.assertIn('"logo": "/assets/erp_control/images/brand/deskanion-logo.svg"', html)
+
+    def test_uses_the_shared_kit_not_a_copy(self):
+        html = self.page("/login")
+        self.assertIn("/assets/erp_core/css/deskanion.css", html)
+        self.assertIn("/assets/erp_core/js/deskanion_web.js", html)
         panel = APPS / "erp_control" / "erp_control" / "public"
         for rel in ("css/login.css", "js/login_page.js"):
-            self.assertEqual((panel / rel).read_text(), (shop / rel).read_text(), rel)
+            self.assertFalse((panel / rel).exists(), rel)
+
+    def test_error_page_gets_the_logo_tag_once(self):
+        html = self.page("/no-such-page-xyz")
+        self.assertEqual(html.count('id="erp-login-brand"'), 1)

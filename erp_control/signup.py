@@ -146,20 +146,24 @@ def request_code(shop_name=None, owner_name=None, phone=None, email=None, city=N
         code = secrets.token_urlsafe(16)
     frappe.cache.set_value(_key(request_id), {**d, "salt": salt, "hash": _hash(code, salt), "tries": 0},
                            expires_in_sec=CODE_MINUTES * 60)
-    name, shop = frappe.utils.escape_html(d["owner_name"]), frappe.utils.escape_html(d["shop_name"])
+    # Deskanion email look (erp_core/email_layout.py, 2026-12-11); names are escaped by the layout.
+    from erp_core import email_layout as mail
+
+    name, shop = d["owner_name"], d["shop_name"]
     if known_email:
         subject = "About your free trial request"
-        message = (f"<p>Namaste {name},</p><p>Someone asked to start a free trial for {shop} with this email, "
-                   "but this email already has a shop with us, so no new trial was started.</p>"
-                   "<p>If it was you, please call us and we will help. If not, ignore this email.</p>")
+        content = dict(heading="About your free trial request", greeting=f"Namaste {name},",
+                       lines=[f"Someone asked to start a free trial for {shop} with this email, but this email "
+                              "already has a shop with us, so no new trial was started."],
+                       note="If it was you, please call us and we will help. If not, ignore this email.")
     else:
         subject = f"Your code: {code}"
-        message = (f"<p>Namaste {name},</p>"
-                   f"<p>Your code to start the free trial for {shop} is "
-                   f"<b>{code}</b>. It works for {CODE_MINUTES} minutes.</p>"
-                   "<p>If you did not ask for this, ignore this email.</p>")
+        content = dict(heading="Your code", greeting=f"Namaste {name},",
+                       lines=[mail.Markup("Your code to start the free trial for {} is {}.").format(shop, mail.bold(code)),
+                              f"It works for {CODE_MINUTES} minutes."],
+                       note="If you did not ask for this, ignore this email.")
     try:
-        frappe.sendmail(recipients=[d["email"]], subject=subject, delayed=False, message=message)
+        mail.send([d["email"]], subject, delayed=False, **content)
     except frappe.OutgoingEmailError:
         frappe.cache.delete_value(_key(request_id))
         frappe.log_error(title="Sign-up code email could not be sent")

@@ -102,10 +102,14 @@ def remind(t, left):
         return  # already reminded for this day and end date
     if t.owner_email:
         support = frappe.get_cached_doc("Control Settings").support_contact or ""
-        frappe.sendmail(recipients=[t.owner_email], subject=f"{t.shop_name}: {left} day{'s' if left > 1 else ''} left",
-                        message=(f"<p>Namaste,</p><p>Your {what} for {frappe.utils.escape_html(t.shop_name)} ends on "
-                                 f"{formatdate(ends)}. To keep using the shop, please pay and tell us the UPI reference."
-                                 f"</p><p>Help: {frappe.utils.escape_html(support)}</p>"), delayed=True)
+        # Deskanion email look (erp_core/email_layout.py, 2026-12-11).
+        from erp_core import email_layout as mail
+
+        mail.send([t.owner_email], f"{t.shop_name}: {left} day{'s' if left > 1 else ''} left",
+                  heading=f"{left} day{'s' if left > 1 else ''} left", greeting="Namaste,",
+                  lines=[f"Your {what} for {t.shop_name} ends on {formatdate(ends)}. To keep using the shop, "
+                         "please pay and tell us the UPI reference."],
+                  after=[f"Help: {support}" if support else None], delayed=True)
         message += " Email queued to the owner."
     else:
         message += " No owner email: call the owner."

@@ -28,7 +28,8 @@ class TestRulesPage(IntegrationTestCase):
         self.assertNotIn("{", joined)  # every placeholder filled
         s = frappe.get_cached_doc("Control Settings")
         self.assertIn(f"Free trial: {int(s.trial_days or 30)} days", joined)
-        for words in ("never delete a shop's data on our own", "Open-source licences", "No password is ever sent by email"):
+        for words in ("never delete a shop's data on our own", "Open-source licences", "No password is ever sent by email",
+                      "One look for every screen", "Every email we send has one look"):
             self.assertIn(words, joined)
 
     def test_only_system_manager(self):
