@@ -44,12 +44,15 @@ try:
     from erp_core import ui_assets as _ui
 
     _core_css, _core_web_js = _ui.url(_ui.CSS), _ui.url(_ui.WEB_JS)
+    _core_guide_js = _ui.url("/assets/erp_core/js/guide_page.js")  # Developer guide page (2026-12-15)
     _has_core = True
 except ImportError:  # erp_core missing from the bench: the panel still works, in Frappe's plain look
     _core_css, _core_web_js = "/assets/erp_core/css/deskanion.css", "/assets/erp_core/js/deskanion_web.js"
+    _core_guide_js = "/assets/erp_core/js/guide_page.js"
     _has_core = False
 
 app_include_css = [_core_css, _panel_asset("/assets/erp_control/css/panel.css")]
+app_include_js = [_core_guide_js]  # the shared guide builder (erp_core is in every image, not installed here)
 web_include_css = [_core_css]
 web_include_js = [_core_web_js]
 

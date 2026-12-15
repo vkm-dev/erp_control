@@ -231,7 +231,7 @@ def _create(t):
     else:
         root = os.environ.get("DB_ROOT_PASSWORD")
         if not root:
-            raise StepFailed("This server cannot create shops yet: the worker has no database root password (DEPLOYMENT-GUIDE part G).")
+            raise StepFailed("This server cannot create shops yet: the worker has no database root password (Developer guide part G).")
         # Each shop its own Administrator password, kept (encrypted) before the site exists so it
         # cannot be lost if a later step fails.
         admin = new_admin_password()
