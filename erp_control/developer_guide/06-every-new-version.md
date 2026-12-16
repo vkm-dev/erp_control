@@ -1,4 +1,4 @@
-<!-- changed: 2026-12-15 · part: Servers and releases -->
+<!-- changed: 2026-12-16 · part: Servers and releases -->
 # J. Every new version (the routine)
 
 ## J. Every new version (the routine, about 1 hour)
@@ -15,7 +15,7 @@
 | 6 | Production | At a quiet time (evening): `cd /opt/deskanion-erp/erp-platform && git pull --ff-only && bash deploy/server/erp.sh deploy 2026.12.05-1` | the **same name** = the exact image staging tested; production refuses a name that did not pass `verify` |
 | 7 | Production | `bash deploy/server/erp.sh check`. Open one shop on a phone. Then `bash deploy/server/erp.sh mark-good`. | proves shops answer after the upgrade; marks the release you go back to next time |
 
-**All app tests run by themselves (2026-12-16):** before the UI check, `release.sh` runs every test of every app on the committed code: erp_core and erp_mandi on `bigshop.deskanion.localhost`, erp_control on `admin.deskanion.localhost` (about 20-30 minutes; other shops: `RELEASE_TEST_SITE`, `RELEASE_ADMIN_SITE`). Any failure stops it: nothing is pushed or tagged, and it prints the failing tests and the log path. `--skip-tests` skips them (shown in the summary). Why: a test that only staging ran failed there and cost a whole staging run.
+**All app tests run by themselves (2026-12-16):** before the UI check, `release.sh` runs every test of every app on the committed code: erp_core and erp_mandi on `bigshop.deskanion.localhost`, erp_control on `admin.deskanion.localhost` (about 20-30 minutes; other shops: `RELEASE_TEST_SITE`, `RELEASE_ADMIN_SITE`). A line every 30 seconds shows how far it is (`erp_mandi: 312 run, 0 failed so far (6:00)`). While the tests run, the test shops' background jobs are paused (`bash deploy/dev.sh jobs SITE pause|resume`): the load-test shop re-costs stock all day and those writes broke stock tests. They are switched back on at the end, also after a STOP or Ctrl+C. Any failure stops it: nothing is pushed or tagged, and it prints the failing tests and the log path. `--skip-tests` skips them (shown in the summary). Why: a test that only staging ran failed there and cost a whole staging run.
 
 **UI check runs by itself (2026-12-14):** `release.sh` runs `dev.sh ui-check` on the committed code before it pushes or tags (STOP = nothing pushed); `--skip-ui` skips it. On staging, `erp.sh deploy TAG` runs `erp.sh verify` right after a good deploy; `erp.sh deploy TAG --skip-ui` skips it (logged), and production still refuses TAG until `verify` passes.
 
