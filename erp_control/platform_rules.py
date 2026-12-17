@@ -154,7 +154,7 @@ RULES = [
          "why": "Privacy law (DPDP Act 2023); traders must keep their own books about 6 years (GST).",
          "example": "Owner emails support → we send the export → we delete.",
          "source": "Privacy notice, DEPLOYMENT-LOG Q-18"},
-        {"rule": "Backups are encrypted, twice a day (02:30 and 14:00 IST): kept 15 days (the 14:00 one 7 days), weekly 10 weeks, monthly about one year. Servers in India (Oracle, Mumbai); one database per shop. A second copy of the same locked files is kept 14 days on Google Drive (a separate backup account; Google cannot open them).",
+        {"rule": "Backups are encrypted, twice a day (02:30 and 14:00 IST): kept 15 days (the 14:00 one 7 days), weekly 10 weeks, monthly about one year. Servers in India (Oracle, Mumbai); one database per shop. A second copy of the same locked files is kept 30 days on Google Drive (a separate backup account; Google cannot open them).",
          "why": "A lost server can be rebuilt; one shop can never see another's data; a locked or closed Oracle account does not take every copy with it.",
          "example": "Deleted data disappears from backups as they expire.",
          "source": "Developer guide parts K/K2"},

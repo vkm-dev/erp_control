@@ -81,22 +81,23 @@ Lost **only** data, not the server: `erp.sh restore` (part K table). Lost only a
 
 ---
 
-## K3. Second copy on Google Drive (free, optional; 2026-12-03)
+## K3. Second copy on Google Drive (free; built 2026-12-03, set up 2026-12-17)
 
 **Why:** every backup copy is at Oracle (server, bucket and boot volume backups). If the Oracle account is ever locked or closed, all of them go together. A second copy at Google removes that one weak point. The files are the same `.tar.age` files, locked with our backup key, so Google can never read shop data.
 
-**What gets copied:** the 02:30 and 14:00 backups, the backup before each deploy and manual backups (not pre-restore safety copies), into `daily/`, `midday/`, `predeploy/` and `manual/`. Copies older than `BACKUP_REMOTE_2_KEEP_DAYS` (default 14) are deleted for good (not left in Drive's bin, which also uses space). If the Drive copy fails, the backup and the Oracle copy still finish; `erp.sh check` (hourly) then says `PROBLEM: second backup copy … failed` and healthchecks.io emails you.
+**What gets copied:** the 02:30 and 14:00 backups, the backup before each deploy and manual backups (not pre-restore safety copies), into `daily/`, `midday/`, `predeploy/` and `manual/`. Copies older than `BACKUP_REMOTE_2_KEEP_DAYS` (we use **30**, user decision 2026-12-17; default 14) are deleted for good (not left in Drive's bin, which also uses space). If the Drive copy fails, the backup and the Oracle copy still finish; `erp.sh check` (hourly) then says `PROBLEM: second backup copy … failed` and healthchecks.io emails you.
 
-**Cost:** ₹0 within Google's free 15 GB (shared with that account's Gmail and Photos). A new shop's backup is about 1–2 MB; a busy shop after a year may be a few tens of MB (estimate: measure with `ls -lh` on the server). Example: 30 shops × 20 MB × 14 days ≈ 8.4 GB. When it gets near 15 GB: lower `BACKUP_REMOTE_2_KEEP_DAYS` to 7, or buy Google One 100 GB.
+**Cost:** ₹0 within Google's free 15 GB (shared with that account's Gmail and Photos). A new shop's backup is about 1–2 MB; a busy shop after a year may be a few tens of MB (estimate: measure with `ls -lh` on the server). Measured 2026-12-17: one backup of all shops is about 6 MB; 2 a day × 30 days ≈ 0.4 GB. Example later: 30 shops × 20 MB × 2 a day × 30 days ≈ 36 GB, so watch it: `rclone about gdrive:` on production. When it gets near 15 GB: lower `BACKUP_REMOTE_2_KEEP_DAYS`, or buy Google One 100 GB (and change the privacy page and Rules page, which say 30 days).
 
 **Set up (production, 20 minutes, once):**
 1. Make a **separate Google account** only for backups (e.g. `deskanion.backups@gmail.com`), with two-step sign-in. Save it in the password manager. **Why:** not your personal mail; if it is ever hacked, only locked files are there.
-2. On the Mac: `brew install rclone`, then `rclone config` → `n` (new) → name `gdrive` → storage `drive` → client_id and client_secret empty → scope **`drive.file`** (rclone sees only the files it made, nothing else in that Drive) → root folder and service account empty → advanced config `n` → auto config `y` → a browser opens: sign in with the **backup account** → Allow → shared drive `n` → `y` to keep.
-3. `rclone mkdir gdrive:deskanion-erp-backups-production` and `rclone lsd gdrive:` (shows the folder).
-4. Copy the whole `[gdrive]` section from `~/.config/rclone/rclone.conf` (it holds the token: never in Git or chat) and add it below `[oci]` in `/opt/deskanion-erp/secrets/rclone.conf` on production (keep mode 600). Then delete it from the Mac: `rclone config delete gdrive`.
-5. In production `server.env` add `BACKUP_REMOTE_2=gdrive:deskanion-erp-backups-production` (and, if wanted, `BACKUP_REMOTE_2_KEEP_DAYS=14`).
-6. Test: `bash deploy/server/erp.sh backup` → it must print `second copy: gdrive:…/manual/…` and `PASS`. Tomorrow check the first nightly copy: `rclone --config /opt/deskanion-erp/secrets/rclone.conf lsf gdrive:deskanion-erp-backups-production/daily/` (one file per night).
-7. Add the backup Google account to the keep-safe kit list (K2, row 7) and run `deploy/make-kit.sh` again (rclone.conf changed).
+2. **Own Google client** (rclone's shared one stops working during 2026): in Google Cloud, as the backup account, make project `deskanion-backups` → **Google Auth Platform → Branding**: app name, support email, home page and privacy link `https://admin.deskanion.com/privacy` (public through the Cloudflare Access public path override, with `/assets/*` and `/website_script.js`), authorized domain `deskanion.com`, no logo → **Audience → Publish app** (must say **In production**: a Testing app's sign-in stops after 7 days) → **APIs & Services → Library → Google Drive API → Enable** → **Clients → Create client → Desktop app** `rclone`. Keep its ID and secret out of Git and chat.
+3. On the Mac: `brew install rclone`, then `rclone config` → `n` (new) → name `gdrive` → storage `drive` → paste your client_id and client_secret → scope **`drive.file`** (rclone sees only the files it made, nothing else in that Drive) → root folder and service account empty → advanced config `n` → auto config `y` → a browser opens: sign in with the **backup account** → "Google hasn't verified this app": Advanced → Go to the app → Continue → shared drive `n` → `y` to keep.
+4. `rclone mkdir gdrive:deskanion-erp-backups-production` and `rclone lsd gdrive:` (shows the folder).
+5. Copy the whole `[gdrive]` section from `~/.config/rclone/rclone.conf` (it holds the token: never in Git or chat) and add it below `[oci]` in `/opt/deskanion-erp/secrets/rclone.conf` on production (keep mode 600). Then delete it from the Mac: `rclone config delete gdrive`.
+6. In production `server.env` add `BACKUP_REMOTE_2=gdrive:deskanion-erp-backups-production` and `BACKUP_REMOTE_2_KEEP_DAYS=30`.
+7. Test: `bash deploy/server/erp.sh backup` → it must print `second copy: gdrive:…/manual/…` and `PASS`. Tomorrow check the first nightly copy: `rclone --config /opt/deskanion-erp/secrets/rclone.conf lsf gdrive:deskanion-erp-backups-production/daily/` (one file per night).
+8. Add the backup Google account to the keep-safe kit list (K2, row 7) and run `deploy/make-kit.sh` again (rclone.conf changed).
 
 **Restore from Drive** (only if Oracle is lost): download the newest `daily/….tar.age` (rclone with the same config, or the Drive website signed in as the backup account), then follow part K "Server lost completely" from `age -d`.
 
