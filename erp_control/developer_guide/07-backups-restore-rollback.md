@@ -1,4 +1,4 @@
-<!-- changed: 2026-12-15 · part: Backups and safety -->
+<!-- changed: 2026-12-17 · part: Backups and safety -->
 # K. Backups, restore, rollback, keep-safe kit, Google Drive copy
 
 ## K. Backups, restore and rollback
@@ -31,14 +31,14 @@ Our endpoint: `https://bmqwqnnk1xin.compat.objectstorage.ap-mumbai-1.oraclecloud
 | Server lost completely | New server (parts D, G), `erp.sh deploy SAME_TAG`, download the newest `.tar.age` from the bucket, `age -d -i backup-identity.txt FILE \| tar -xf -`. Then **admin site first**: `erp.sh restore admin FOLDER/admin.deskanion.com --new`, then each shop: `erp.sh restore SLUG FOLDER/SLUG.deskanion.com --new` (`--new` makes the empty site and fills it from the backup). Then on each shop's panel page **Check health** and **Send changes**. Or restore the weekly boot volume backup (D4) and then the newest nightly shop backups |
 
 **Monthly restore drill (10 minutes):** opens a real production backup **on staging**, proves the data is inside, then throws the copy away. Production is never touched. A backup that has never been restored is only a hope.
-1. Cloudflare DNS (once per copy name): `A` record `stg-demo-copy` → staging IP, Proxied. Only needed to open it in a browser.
+1. Cloudflare DNS (once, permanent; always use the copy name `restore-test`): `A` record `stg-restore-test` → staging IP, Proxied. Only needed to open it in a browser.
 2. On **staging**:
    ```bash
-   bash deploy/server/erp.sh copy-from-production demo latest demo-copy
+   bash deploy/server/erp.sh copy-from-production demo latest restore-test
    ```
-   `latest` = the newest of the 02:30 (`daily/`) and 14:00 (`midday/`) backups (since 2026-12-15; a 14:00 one by name: `midday/NAME.tar.age`). At the end it prints the address to open and the delete command. Step-by-step with examples, and the same practice on the Mac: chapter **Check backups and practise a restore**. Before the first night, use a manual one: list with `rclone --config /opt/deskanion-erp/secrets/rclone.conf lsf oci:deskanion-erp-backups-production/manual/`, then `… copy-from-production demo manual/NAME.tar.age demo-copy`. The copy gets emails muted and the scheduler off, so it never mails real customers. It refuses to overwrite a staging shop that is not a copy (D-36).
-3. Open `https://stg-demo-copy.deskanion.com`, sign in (same users and passwords as the production shop), check the last bills are there.
-4. `bash deploy/server/erp.sh drop-copy demo-copy` (type the name to confirm).
+   `latest` = the newest of the 02:30 (`daily/`) and 14:00 (`midday/`) backups (since 2026-12-15; a 14:00 one by name: `midday/NAME.tar.age`). At the end it prints the address to open and the delete command. Step-by-step with examples, and the same practice on the Mac: chapter **Check backups and practise a restore**. Before the first night, use a manual one: list with `rclone --config /opt/deskanion-erp/secrets/rclone.conf lsf oci:deskanion-erp-backups-production/manual/`, then `… copy-from-production demo manual/NAME.tar.age restore-test`. The copy gets emails muted and the scheduler off, so it never mails real customers. It refuses to overwrite a staging shop that is not a copy (D-36).
+3. Open `https://stg-restore-test.deskanion.com`, sign in (same users and passwords as the production shop), check the last bills are there.
+4. `bash deploy/server/erp.sh drop-copy restore-test` (type the name to confirm).
 
 **Example:** a bill for Mahesh Sabji Bhandar made in `demo` this afternoon, a backup this evening, the copy on staging shows that bill: the backup works.
 
