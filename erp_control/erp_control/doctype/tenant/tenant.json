@@ -43,6 +43,7 @@
   "unit_tolerance",
   "cb3",
   "two_step",
+  "khata_book_day_bills",
   "sec_features",
   "feature_overrides",
   "notes",
@@ -295,6 +296,13 @@
    "fieldtype": "Check",
    "label": "Two-step sign-in for Owner",
    "description": "Off by default (ADR-056). Tick to make the Owner type a phone-app code at sign-in; needs the owner email and server email."
+  },
+  {
+   "default": "0",
+   "fieldname": "khata_book_day_bills",
+   "fieldtype": "Check",
+   "label": "Khata book: one bill per customer per day",
+   "description": "Off by default. When On, each customer's Khata book entries are grouped by day and one bill is made at the close time (Shop settings → Close time). Entries stay editable until billed. Turn on only after training the shop on the new flow."
   },
   {
    "description": "Leave empty to use the plan's features.",
