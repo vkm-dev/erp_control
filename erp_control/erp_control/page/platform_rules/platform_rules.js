@@ -4,7 +4,9 @@ frappe.pages["platform-rules"].on_page_load = function (wrapper) {
 	const page = frappe.ui.make_app_page({ parent: wrapper, title: __("Rules"), single_column: true });
 	const esc = (v) => frappe.utils.escape_html(v == null ? "" : String(v));
 	// Look: erp_control/public/css/panel.css (.platform-rules); two columns on wide screens, one on phones.
-	const $body = $(`<div class="platform-rules"></div>`).appendTo(page.main);
+	// Kit page (2026-12-20): .dk-page gives the shared focus ring, field labels and button heights.
+	const $body = $(`<div class="platform-rules dk-page"></div>`).appendTo(page.main);
+	if (page.page_form) page.page_form.addClass("dk-page");  // the "Find a rule" box above the list
 	const search = page.add_field({ fieldname: "q", fieldtype: "Data", label: __("Find a rule"), placeholder: __("e.g. password, delete, price"),
 		change: () => draw() });
 	let data = [];
