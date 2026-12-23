@@ -230,7 +230,7 @@ async function special_price(frm) {
 	async function draw() {
 		const p = await plan_prices(d.get_value("plan"));
 		if (!p) return;
-		d.fields_dict.normal.$wrapper.html(`<div class="text-muted small" style="margin:-4px 0 12px">
+		d.fields_dict.normal.$wrapper.html(`<div class="text-muted small dk-tenant-note">
 			${__("Normal price on this plan: first year {0} (setup {1} + 12 × {2}), each later year {3}.", [rs(p.first), rs(p.setup), rs(p.price), rs(p.later)])}</div>`);
 		const f = flt(d.get_value("first_year")), l = flt(d.get_value("later_year"));
 		const line = (label, final, normal) => {
@@ -239,7 +239,7 @@ async function special_price(frm) {
 			const words = off >= 0 ? __("{0}% off", [off]) : __("{0}% above the normal price", [-off]);
 			return `<div><b>${label}: ${rs(final)}</b> ${__("instead of")} ${rs(normal)} → <b>${words}</b> · ${__("about {0} a month", [rs(final / 12)])}</div>`;
 		};
-		d.fields_dict.result.$wrapper.html(f || l ? `<div style="margin:-4px 0 12px">${line(__("First year"), f, p.first)}${line(__("Each later year"), l, p.later)}</div>` : "");
+		d.fields_dict.result.$wrapper.html(f || l ? `<div class="dk-tenant-note">${line(__("First year"), f, p.first)}${line(__("Each later year"), l, p.later)}</div>` : "");
 	}
 	function save(plan, first_year, later_year, note) {
 		frappe.call({ method: "erp_control.billing.set_special_price", freeze: true,
@@ -288,7 +288,7 @@ function show_logins(frm) {
 		const d = new frappe.ui.Dialog({
 			title: __("First sign-in details"),
 			fields: [
-				{ fieldtype: "HTML", options: `<p class="text-muted">${__("Give these to the shop owner in person or on a call. Each person changes the password at first sign-in. This viewing is logged.")}</p><pre style="white-space:pre-wrap">${frappe.utils.escape_html(text)}</pre>` },
+				{ fieldtype: "HTML", options: `<p class="text-muted">${__("Give these to the shop owner in person or on a call. Each person changes the password at first sign-in. This viewing is logged.")}</p><pre class="dk-tenant-secret">${frappe.utils.escape_html(text)}</pre>` },
 			],
 			primary_action_label: __("Copy"),
 			primary_action() {
@@ -305,7 +305,7 @@ function show_admin_password(frm) {
 		const d = new frappe.ui.Dialog({
 			title: __("Administrator password"),
 			fields: [
-				{ fieldtype: "HTML", options: `<p class="text-muted">${__("For your own support work only. Never give it to the shop: the owner uses the Owner sign-in. This viewing is logged.")}</p><p>${__("User")}: <b>Administrator</b></p><pre style="white-space:pre-wrap">${frappe.utils.escape_html(text)}</pre>` },
+				{ fieldtype: "HTML", options: `<p class="text-muted">${__("For your own support work only. Never give it to the shop: the owner uses the Owner sign-in. This viewing is logged.")}</p><p>${__("User")}: <b>Administrator</b></p><pre class="dk-tenant-secret">${frappe.utils.escape_html(text)}</pre>` },
 			],
 			primary_action_label: __("Copy"),
 			primary_action() {
@@ -327,7 +327,7 @@ function show_owner_password(frm) {
 		const d = new frappe.ui.Dialog({
 			title: __("New Owner password"),
 			fields: [
-				{ fieldtype: "HTML", options: `<p class="text-muted">${__("Shown only this once: it is now removed from the panel. Read it to the owner on a call (never by email or WhatsApp) and ask them to change it after signing in. This viewing is logged.")}</p><p>${__("Sign-in")}: <b>${frappe.utils.escape_html(owner || frm.doc.owner_email || "")}</b></p>${warn}<pre style="white-space:pre-wrap">${frappe.utils.escape_html(text)}</pre>` },
+				{ fieldtype: "HTML", options: `<p class="text-muted">${__("Shown only this once: it is now removed from the panel. Read it to the owner on a call (never by email or WhatsApp) and ask them to change it after signing in. This viewing is logged.")}</p><p>${__("Sign-in")}: <b>${frappe.utils.escape_html(owner || frm.doc.owner_email || "")}</b></p>${warn}<pre class="dk-tenant-secret">${frappe.utils.escape_html(text)}</pre>` },
 			],
 			primary_action_label: __("Copy"),
 			primary_action() {

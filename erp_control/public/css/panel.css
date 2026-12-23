@@ -64,3 +64,7 @@
 .platform-rules .pr-src { color: var(--dk-text-muted); font-size: var(--dk-font-xs); margin-top: var(--dk-space-xs); }
 @media (max-width: 991px) { .platform-rules .pr-grid { grid-template-columns: 1fr; } }
 @media (max-width: 575px) { .platform-rules { padding-bottom: var(--dk-space-lg); } }
+
+/* Tenant dialogs (special price notes and credential text). */
+.dk-tenant-note { margin: calc(-1 * var(--dk-space-xs)) 0 var(--dk-space-md); }
+.dk-tenant-secret { white-space: pre-wrap; }
