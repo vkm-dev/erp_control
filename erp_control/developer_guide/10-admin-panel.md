@@ -1,4 +1,4 @@
-<!-- changed: 2026-12-15 · part: Running the servers -->
+<!-- changed: 2026-12-23 · part: Running the servers -->
 # P. The admin panel (admin.deskanion.com)
 
 ## P. The admin panel (admin.deskanion.com)
@@ -12,6 +12,15 @@ bash deploy/server/erp.sh admin-site     # safe to run again; ends with "OK http
 Production: the `*` record already covers `admin`. Staging: the `stg-admin` record (part E2). Sign in as **Administrator** with `ADMIN_PASSWORD` from `/opt/deskanion-erp/secrets/server.env`. Open **Apps → Shops**. Self sign-up is **off** until you switch it on (step 4).
 
 **2. Outgoing email, once for the whole server** (sign-up codes, payment reminders, two-step codes and password resets, for the panel AND every shop; no Email Account per shop): set up in **part E2**, applied by `erp.sh mail`.
+
+**Every morning: Shops → Home.** The four cards count open, free-trial, payment-due and paused shops (click one for the list). Under **Needs attention**, each link shows how many shops are in it; open the ones above 0:
+- **Problem**: an action failed (red banner on the shop's page). Fix the cause, run the action again.
+- **Not sent to shop**: saved here, not sent yet. Shop → **Send changes to shop**, or it goes tonight.
+- **Running now**: actions still working (Action log).
+- **Trial ends in 7 days**: call them before the trial ends.
+- **Trials not paid** and **New sign-ups**: shops to call.
+
+A client's page has tabs: **Overview** (status, plan, dates, special price, notes), **Owner**, **Shop setup**, **Features** and **Health** (staff users, bills this month, last backup, last problem).
 
 **Plans.** The panel starts with one plan, **Free trial** (every feature on, no limits, price 0), also used for self sign-up. Edit it or add paid plans under **Shops → Plans** before the first real client; a shop needs a plan.
 
