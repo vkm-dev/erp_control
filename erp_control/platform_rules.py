@@ -262,6 +262,10 @@ RULES = [
          "source": "UI review 2026-12-11, UI_AND_LANGUAGE.md §7.7"},
     ]},
     {"area": "Prices and bills", "rules": [
+        {"rule": "Today's rates: a row with a typed price not saved yet is marked (orange bar), and the main button counts them: Save new rates (2). Typed prices stay when another screen is opened and come back marked; Clear typed prices removes them; closing or reloading the browser tab asks first. Prices kept on the device without internet are not counted again.",
+         "why": "Owner roadmap 2026-12-21/23: typed prices were lost without warning on leaving the screen.",
+         "example": "Type Tomato 30 and Onion 24 → Save new rates (2); open New bill and come back → still 2.",
+         "source": "todays_rates.js update_dirty / keep_typed"},
         {"rule": "A customer with no credit limit set (or 0) can buy on khata without a limit, on every shop. When the Owner sets a limit, a bill that takes the khata above it is allowed only by the Owner, with a reason. Khata book shops have no limits at all.",
          "why": "User 2026-12-23: a customer without a limit was refused every khata bill; the Owner wants limits only for the customers who need one.",
          "example": "Ramesh, no limit: any khata bill saves. Suresh, limit ₹10,000, owes ₹9,000: a ₹2,000 bill needs the Owner and a reason.",
