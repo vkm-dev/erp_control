@@ -41,10 +41,16 @@
 }
 
 /* Rules page: one card per rule, two columns on wide screens, one on phones. */
-.platform-rules { padding: 0 var(--dk-space-lg) var(--dk-space-xl); }
+.platform-rules { max-width: 1200px; margin-inline: auto; padding: 0 var(--dk-space-lg) var(--dk-space-xl); }
+.platform-rules .pr-count {
+	color: var(--dk-text-muted);
+	font-size: var(--dk-font-sm);
+	margin: var(--dk-space-md) 0 0;
+}
 .platform-rules .pr-area {
 	font-size: var(--dk-font-md);
 	font-weight: 600;
+	line-height: 1.2;
 	margin: var(--dk-space-xl) 0 var(--dk-space-sm);
 }
 .platform-rules .pr-grid {
@@ -67,4 +73,12 @@
 
 /* Tenant dialogs (special price notes and credential text). */
 .dk-tenant-note { margin: calc(-1 * var(--dk-space-xs)) 0 var(--dk-space-md); }
-.dk-tenant-secret { white-space: pre-wrap; }
+.dk-tenant-secret {
+	white-space: pre-wrap;
+	font-family: var(--font-family-monospace, monospace);
+	padding: var(--dk-space-sm) var(--dk-space-md);
+	background: var(--dk-field-disabled-bg);
+	border: 1px solid var(--dk-line);
+	border-radius: var(--dk-radius);
+	user-select: all;
+}

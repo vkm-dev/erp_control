@@ -12,10 +12,12 @@ frappe.pages["platform-rules"].on_page_load = function (wrapper) {
 	let data = [];
 	const draw = () => {
 		const q = (search.get_value() || "").toLowerCase().trim();
+		let count = 0;
 		const html = data.map((s) => {
 			const rows = s.rules.filter((r) => !q || [s.area, r.rule, r.why, r.example, r.source].join(" ").toLowerCase().includes(q));
 			if (!rows.length) return "";
-			return `<h4 class="pr-area">${esc(s.area)}</h4><div class="pr-grid">` + rows.map((r) => `
+			count += rows.length;
+			return `<h2 class="pr-area">${esc(s.area)}</h2><div class="pr-grid">` + rows.map((r) => `
 				<div class="pr-card">
 					<div class="pr-rule">${esc(r.rule)}</div>
 					<div class="pr-why">${__("Why")}: ${esc(r.why)}</div>
@@ -23,8 +25,14 @@ frappe.pages["platform-rules"].on_page_load = function (wrapper) {
 					<div class="pr-src">${__("Written in")}: ${esc(r.source)}</div>
 				</div>`).join("") + "</div>";
 		}).join("");
-		$body.html(html || `<p class="text-muted">${__("No rule matches.")}</p>`);
+		const summary = `<p class="pr-count">${esc(count === 1 ? __("1 rule") : __("{0} rules", [count]))}</p>`;
+		$body.html(html ? summary + html : `<p class="text-muted">${esc(__("No rule matches."))}</p>`);
 	};
 	$(search.$input).on("input", frappe.utils.debounce(draw, 200));
-	frappe.call({ method: "erp_control.platform_rules.get_rules", callback: ({ message }) => { data = message || []; draw(); } });
+	$body.html(window.dk_loader ? dk_loader.html(__("Loading...")) : "");
+	frappe.call({
+		method: "erp_control.platform_rules.get_rules",
+		callback: ({ message }) => { data = message || []; draw(); },
+		error: () => { $body.html(`<p class="text-muted">${esc(__("Could not load the rules. Reload the page."))}</p>`); },
+	});
 };

@@ -20,6 +20,7 @@
 	<p class="dk-lead">{% if support %}{{ _("Call {0} and we will start your shop.").format(support) }}{% else %}{{ _("Please check again in a few days.") }}{% endif %}</p>
 	{% else %}
 	<form id="details" novalidate>
+		<div class="dk-hint">{{ _("Step 1 of 3") }}</div>
 		<h1 class="dk-title">{{ _("Start your free trial") }}</h1>
 		<p class="dk-lead">{{ _("{0} days free. No payment now.").format(trial_days) }}</p>
 		<label class="dk-label" for="shop_name">{{ _("Shop name") }}</label>
@@ -27,21 +28,22 @@
 		<label class="dk-label" for="owner_name">{{ _("Your name") }}</label>
 		<input class="dk-input" id="owner_name" name="owner_name" required maxlength="80" autocomplete="name">
 		<label class="dk-label" for="phone">{{ _("Mobile number") }}</label>
-		<input class="dk-input" id="phone" name="phone" required inputmode="tel" maxlength="14" autocomplete="tel">
+		<input class="dk-input" id="phone" name="phone" required inputmode="tel" maxlength="14" autocomplete="tel" aria-describedby="phone-hint">
+		<div class="dk-hint" id="phone-hint">{{ _("10-digit mobile number.") }}</div>
 		<label class="dk-label" for="email">{{ _("Email") }}</label>
 		<input class="dk-input" id="email" name="email" type="email" required maxlength="120" autocomplete="email">
 		<div class="dk-hint">{{ _("We send a 6-digit code here.") }}</div>
 		<label class="dk-label" for="city">{{ _("City") }}</label>
 		<input class="dk-input" id="city" name="city" required maxlength="80" autocomplete="address-level2">
 		<label class="dk-label" for="sells">{{ _("What do you sell?") }}</label>
-		<select class="dk-input" id="sells" name="sells">
+		<select class="dk-input" id="sells" name="sells" aria-describedby="sells-hint">
 			<option value="Vegetables and fruits">{{ _("Vegetables and fruits") }}</option>
 			<option value="Vegetables only">{{ _("Vegetables only") }}</option>
 			<option value="Fruits only">{{ _("Fruits only") }}</option>
 		</select>
-		<div class="dk-hint">{{ _("Your shop starts with these items ready. You can change it later.") }}</div>
+		<div class="dk-hint" id="sells-hint">{{ _("Your shop starts with these items ready. You can change it later.") }}</div>
 		<label class="dk-label" for="slug">{{ _("Shop address (optional)") }}</label>
-		<input class="dk-input" id="slug" name="slug" maxlength="40" autocapitalize="none" spellcheck="false">
+		<input class="dk-input" id="slug" name="slug" maxlength="40" autocapitalize="none" spellcheck="false" aria-describedby="address-hint">
 		<div class="dk-hint" id="address-hint">{{ _("Your shop opens at NAME.{0}").format(domain) }}</div>
 		{% if turnstile_key %}<div class="cf-turnstile dk-hint" data-sitekey="{{ turnstile_key }}"></div>{% endif %}
 		<button class="btn btn-primary dk-main" type="submit">{{ _("Send me the code") }}</button>
@@ -50,6 +52,7 @@
 	</form>
 
 	<form id="code-form" hidden novalidate>
+		<div class="dk-hint">{{ _("Step 2 of 3") }}</div>
 		<h1 class="dk-title">{{ _("Enter the code") }}</h1>
 		<p class="dk-lead" id="code-lead"></p>
 		<label class="dk-label" for="code">{{ _("6-digit code") }}</label>
@@ -59,9 +62,10 @@
 	</form>
 
 	<div id="done" hidden>
+		<div class="dk-hint">{{ _("Step 3 of 3") }}</div>
 		<h1 class="dk-title">{{ _("Your shop is being made") }}</h1>
 		<p class="dk-lead" id="done-lead"></p>
-		<p>{{ _("Your shop is being made now. In a few minutes you get an email with your shop address and a link to set your password.") }} {{ support }}</p>
+		<p>{{ _("In a few minutes you get an email with your shop address and a link to set your password.") }}{% if support %} {{ _("Questions?") }} {% if '@' in support %}<a href="mailto:{{ support }}">{{ support }}</a>{% else %}<a href="tel:{{ support | replace(' ', '') }}">{{ support }}</a>{% endif %}{% endif %}</p>
 	</div>
 	{% endif %}
 </div>
@@ -87,7 +91,12 @@
 	}
 
 	function busy(form, on) {
-		form.querySelector("button").disabled = on;
+		const btn = form.querySelector("button");
+		if (!btn.dataset.label) btn.dataset.label = btn.textContent;
+		btn.disabled = on;
+		btn.textContent = on
+			? (form === details ? "{{ _('Sending code…') }}" : "{{ _('Starting your shop…') }}")
+			: btn.dataset.label;
 		if (on) form.querySelector(".problem").textContent = "";
 	}
 
