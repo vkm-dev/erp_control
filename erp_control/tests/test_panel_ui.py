@@ -54,7 +54,7 @@ class TestPanelUi(IntegrationTestCase):
         shop = frappe.get_all("Tenant", filters={"provisioned": 1, "status": ["!=", "closed"]}, pluck="name", limit=1)
         if not shop:
             self.skipTest("No made shop on this panel")
-        frappe.db.set_value("Tenant", shop[0], {"last_error": None, "needs_apply": 0, "status": "paid",
+        frappe.db.set_value("Tenant", shop[0], {"last_error": None, "needs_apply": 0, "status": "active",
                                                 "trial_ends": frappe.utils.add_days(frappe.utils.today(), 30)},
                             update_modified=False)
         for label in ("Problem", "Not sent to shop", "Trial ends in 7 days"):

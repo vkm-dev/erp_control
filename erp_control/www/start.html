@@ -31,8 +31,8 @@
 		<input class="dk-input" id="phone" name="phone" required inputmode="tel" maxlength="14" autocomplete="tel" aria-describedby="phone-hint">
 		<div class="dk-hint" id="phone-hint">{{ _("10-digit mobile number.") }}</div>
 		<label class="dk-label" for="email">{{ _("Email") }}</label>
-		<input class="dk-input" id="email" name="email" type="email" required maxlength="120" autocomplete="email">
-		<div class="dk-hint">{{ _("We send a 6-digit code here.") }}</div>
+		<input class="dk-input" id="email" name="email" type="email" required maxlength="120" autocomplete="email" aria-describedby="email-hint">
+		<div class="dk-hint" id="email-hint">{{ _("We send a 6-digit code here.") }}</div>
 		<label class="dk-label" for="city">{{ _("City") }}</label>
 		<input class="dk-input" id="city" name="city" required maxlength="80" autocomplete="address-level2">
 		<label class="dk-label" for="sells">{{ _("What do you sell?") }}</label>
@@ -44,7 +44,7 @@
 		<div class="dk-hint" id="sells-hint">{{ _("Your shop starts with these items ready. You can change it later.") }}</div>
 		<label class="dk-label" for="slug">{{ _("Shop address (optional)") }}</label>
 		<input class="dk-input" id="slug" name="slug" maxlength="40" autocapitalize="none" spellcheck="false" aria-describedby="address-hint">
-		<div class="dk-hint" id="address-hint">{{ _("Your shop opens at NAME.{0}").format(domain) }}</div>
+		<div class="dk-hint" id="address-hint" data-pattern="{{ site_pattern }}" data-empty="{{ _('Your shop opens at {0}').format(site_pattern) }}">{{ _("Your shop opens at {0}").format(site_pattern) }}</div>
 		{% if turnstile_key %}<div class="cf-turnstile dk-hint" data-sitekey="{{ turnstile_key }}"></div>{% endif %}
 		<button class="btn btn-primary dk-main" type="submit">{{ _("Send me the code") }}</button>
 		<div class="problem dk-problem" role="alert"></div>
@@ -59,6 +59,11 @@
 		<input id="code" class="dk-input dk-code" name="code" required inputmode="numeric" maxlength="6" autocomplete="one-time-code">
 		<button class="btn btn-primary dk-main" type="submit">{{ _("Start my free trial") }}</button>
 		<div class="problem dk-problem" role="alert"></div>
+		<div class="dk-hint dk-code-more">
+			<button type="button" class="btn btn-link dk-text-btn" id="resend">{{ _("Send a new code") }}</button>
+			<span aria-hidden="true">·</span>
+			<button type="button" class="btn btn-link dk-text-btn" id="change-email">{{ _("Change email") }}</button>
+		</div>
 	</form>
 
 	<div id="done" hidden>
@@ -90,6 +95,33 @@
 		throw new Error(text);
 	}
 
+	// 2026-12-23 (owner: modern look). Shop address: shows the address it will get while typing, from the
+	// shop name when left empty (same rule as erp_control/rules.py normalise_slug).
+	const hint = document.getElementById("address-hint");
+	const slugBox = document.getElementById("slug");
+	const nameBox = document.getElementById("shop_name");
+	const normalise = (t) => (t || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").replace(/-{2,}/g, "-").slice(0, 40).replace(/-+$/, "");
+	function preview() {
+		const slug = normalise(slugBox.value || nameBox.value);
+		hint.textContent = slug ? "{{ _('Your shop opens at') }} " + hint.dataset.pattern.replace("NAME", slug) : hint.dataset.empty;
+	}
+	slugBox.addEventListener("input", preview);
+	nameBox.addEventListener("input", preview);
+
+	// A refusal points at its box: red border, the box gets the cursor (the words stay under the button).
+	const FIELD_WORDS = [["shop_name", /^Shop name:/], ["owner_name", /^Your name:/], ["city", /^City:/],
+		["phone", /mobile number|phone/i], ["email", /email/i],
+		["slug", /address name|already taken|reserved word|small letters|stg-/i]];
+	function mark(form, message) {
+		form.querySelectorAll("[aria-invalid]").forEach((el) => el.removeAttribute("aria-invalid"));
+		if (!message) return;
+		const hit = FIELD_WORDS.find(([, re]) => re.test(message));
+		let box = hit && form.querySelector("#" + hit[0]);
+		if (box && box.id === "slug" && !box.value) box = nameBox; // the address came from the shop name
+		if (box) { box.setAttribute("aria-invalid", "true"); box.focus(); }
+	}
+	details.addEventListener("input", (e) => e.target.removeAttribute && e.target.removeAttribute("aria-invalid"));
+
 	function busy(form, on) {
 		const btn = form.querySelector("button");
 		if (!btn.dataset.label) btn.dataset.label = btn.textContent;
@@ -100,14 +132,26 @@
 		if (on) form.querySelector(".problem").textContent = "";
 	}
 
+	let sent = null; // the details the last code was sent for (Send a new code uses them again)
 	details.addEventListener("submit", async (e) => {
 		e.preventDefault();
+		// Empty boxes first, in the browser: the first empty one is marked and gets the cursor.
+		const empty = [...details.querySelectorAll("[required]")].find((el) => !el.value.trim());
+		if (empty) {
+			details.querySelector(".problem").textContent = "{{ _('Fill in') }}: " + details.querySelector(`label[for="${empty.id}"]`).textContent + ".";
+			details.querySelectorAll("[aria-invalid]").forEach((el) => el.removeAttribute("aria-invalid"));
+			empty.setAttribute("aria-invalid", "true");
+			empty.focus();
+			return;
+		}
 		busy(details, true);
+		mark(details, null);
 		const data = Object.fromEntries(new FormData(details));
 		data.turnstile = data["cf-turnstile-response"] || "";
 		delete data["cf-turnstile-response"];
 		try {
 			const r = await post("request_code", data);
+			sent = data;
 			request = r.request;
 			document.getElementById("code-lead").textContent =
 				"{{ _('We sent a code to') }} " + data.email + ". {{ _('It works for') }} " + r.minutes + " {{ _('minutes') }}.";
@@ -116,10 +160,49 @@
 			document.getElementById("code").focus();
 		} catch (err) {
 			details.querySelector(".problem").textContent = err.message;
+			mark(details, err.message);
 			if (window.turnstile) turnstile.reset();
 		} finally {
 			busy(details, false);
 		}
+	});
+
+	// Step 2: the email was wrong → back to step 1 with everything still typed, cursor in Email.
+	document.getElementById("change-email").addEventListener("click", () => {
+		codeForm.hidden = true;
+		details.hidden = false;
+		codeForm.querySelector(".problem").textContent = "";
+		document.getElementById("email").focus();
+		if (window.turnstile) turnstile.reset();
+	});
+	// No email came: the same details again (the server allows 3 codes an hour to one email); the button
+	// rests 60 s after each press. With the robot check on, a new check is needed, so it goes back to step 1.
+	const resend = document.getElementById("resend");
+	resend.addEventListener("click", async () => {
+		if (!sent) return;
+		if (document.querySelector(".cf-turnstile")) {
+			codeForm.hidden = true; details.hidden = false;
+			if (window.turnstile) turnstile.reset();
+			details.querySelector(".problem").textContent = "{{ _('Press Send me the code again for a new code.') }}";
+			return;
+		}
+		const label = resend.textContent;
+		resend.disabled = true;
+		codeForm.querySelector(".problem").textContent = "";
+		try {
+			const r = await post("request_code", sent);
+			request = r.request;
+			document.getElementById("code").value = "";
+			codeForm.querySelector(".problem").textContent = "{{ _('A new code is on its way. The old one no longer works.') }}";
+		} catch (err) {
+			codeForm.querySelector(".problem").textContent = err.message;
+		}
+		let wait = 60;
+		const tick = setInterval(() => {
+			wait -= 1;
+			resend.textContent = wait > 0 ? `${label} (${wait} s)` : label;
+			if (wait <= 0) { clearInterval(tick); resend.disabled = false; }
+		}, 1000);
 	});
 
 	codeForm.addEventListener("submit", async (e) => {

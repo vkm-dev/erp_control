@@ -13,11 +13,13 @@ frappe.pages["platform-rules"].on_page_load = function (wrapper) {
 	const draw = () => {
 		const q = (search.get_value() || "").toLowerCase().trim();
 		let count = 0;
-		const html = data.map((s) => {
+		const areas = [];
+		const html = data.map((s, i) => {
 			const rows = s.rules.filter((r) => !q || [s.area, r.rule, r.why, r.example, r.source].join(" ").toLowerCase().includes(q));
 			if (!rows.length) return "";
 			count += rows.length;
-			return `<h2 class="pr-area">${esc(s.area)}</h2><div class="pr-grid">` + rows.map((r) => `
+			areas.push(`<button type="button" class="pr-chip" data-area="${i}">${esc(s.area)} <span class="pr-chip-n">${rows.length}</span></button>`);
+			return `<h2 class="pr-area" id="pr-area-${i}">${esc(s.area)}</h2><div class="pr-grid">` + rows.map((r) => `
 				<div class="pr-card">
 					<div class="pr-rule">${esc(r.rule)}</div>
 					<div class="pr-why">${__("Why")}: ${esc(r.why)}</div>
@@ -25,10 +27,23 @@ frappe.pages["platform-rules"].on_page_load = function (wrapper) {
 					<div class="pr-src">${__("Written in")}: ${esc(r.source)}</div>
 				</div>`).join("") + "</div>";
 		}).join("");
-		const summary = `<p class="pr-count">${esc(count === 1 ? __("1 rule") : __("{0} rules", [count]))}</p>`;
-		$body.html(html ? summary + html : `<p class="text-muted">${esc(__("No rule matches."))}</p>`);
+		// 2026-12-23 (owner: modern look): one chip per area to jump to it; Clear while a search is typed.
+		const clear = q ? ` <button type="button" class="btn btn-default btn-xs pr-clear">${esc(__("Clear"))}</button>` : "";
+		const summary = `<p class="pr-count">${esc(count === 1 ? __("1 rule") : __("{0} rules", [count]))}${clear}</p>`
+			+ (areas.length > 1 ? `<div class="pr-chips">${areas.join("")}</div>` : "");
+		$body.html(html ? summary + html : `<p class="text-muted">${esc(__("No rule matches."))}${clear}</p>`);
 	};
 	$(search.$input).on("input", frappe.utils.debounce(draw, 200));
+	// Clear keeps the cursor in the box (mousedown below): leaving the box first made Frappe save the old
+	// words back after the clear.
+	const clear = async () => { search.$input.val(""); await search.set_value(""); draw(); search.$input.trigger("focus"); };
+	$(search.$input).on("keydown", (e) => { if (e.key === "Escape" && search.$input.val()) { e.preventDefault(); clear(); } });
+	$body.on("mousedown", ".pr-clear", (e) => e.preventDefault());
+	$body.on("click", ".pr-clear", clear);
+	$body.on("click", ".pr-chip", (e) => {
+		const head = document.getElementById(`pr-area-${e.currentTarget.dataset.area}`);
+		head && head.scrollIntoView({ behavior: "smooth", block: "start" });
+	});
 	$body.html(window.dk_loader ? dk_loader.html(__("Loading...")) : "");
 	frappe.call({
 		method: "erp_control.platform_rules.get_rules",

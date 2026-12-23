@@ -88,7 +88,8 @@
    "fieldname": "reference",
    "fieldtype": "Data",
    "label": "UPI / bank reference",
-   "in_list_view": 1
+   "in_list_view": 1,
+   "mandatory_depends_on": "eval:['UPI','Bank transfer'].includes(doc.mode)"
   },
   {
    "fieldname": "note",

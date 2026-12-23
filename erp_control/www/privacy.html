@@ -9,15 +9,7 @@
 
 {% block head_include %}
 <meta name="robots" content="noindex">
-{# Look: erp_core/public/css/deskanion.css (.dk-doc), shared with every Deskanion page. #}
-<style>
-.dk-doc th[scope="row"] { padding: .45rem .5rem; border-bottom: 1px solid var(--dk-line); vertical-align: top; text-align: left; font-weight: 600; width: 32%; }
-@media (max-width: 400px) {
-	.dk-doc table, .dk-doc tbody, .dk-doc tr, .dk-doc th[scope="row"], .dk-doc td { display: block; width: 100%; }
-	.dk-doc th[scope="row"] { border-bottom: 0; padding-bottom: 0; }
-	.dk-doc td { padding-top: .15rem; }
-}
-</style>
+{# Look: erp_core/public/css/deskanion.css (.dk-doc, row headings too), shared with every Deskanion page. #}
 {% endblock %}
 
 {% block page_content %}

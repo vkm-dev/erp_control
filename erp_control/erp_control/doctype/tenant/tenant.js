@@ -67,8 +67,19 @@ function plain_words(frm) {
 	}
 	const relabel = () => Object.entries(HISTORY_WORDS).forEach(([doctype, words]) =>
 		frm.$wrapper.find(`.document-link-badge[data-doctype="${doctype}"] .badge-link`).text(words));
+	// Frappe draws the History links after the form script runs (and again when the page is reloaded), so
+	// relabel each time it draws them; no timer (a 300 ms delay showed the table names on a slow phone).
+	const dash = frm.dashboard;
+	if (dash && !dash.dk_relabel) {
+		const draw = dash.render_links.bind(dash);
+		dash.render_links = function (...args) {
+			const out = draw(...args);
+			relabel();
+			return out;
+		};
+		dash.dk_relabel = true;
+	}
 	relabel();
-	setTimeout(relabel, 300);
 }
 
 frappe.ui.form.on("Tenant", {
@@ -77,12 +88,16 @@ frappe.ui.form.on("Tenant", {
 		plain_words(frm);
 		const [words, colour] = SHOP_STATUS[frm.doc.status] || [frm.doc.status, "gray"];
 		frm.page.set_indicator(frm.doc.provisioned || frm.is_new() ? words : __("Not created yet"), frm.doc.provisioned ? colour : "gray");
+		draw_summary(frm);
+		address_hint(frm);
 		if (frm.is_new()) {
 			frm.set_intro(__("Fill in the shop, owner and plan, then save. After saving, press <b>Create shop</b>."), "blue");
 			return;
 		}
 		load_panel(frm);
 	},
+
+	slug: address_hint,
 
 	after_save(frm) {
 		if (!frm.doc.provisioned) return;
@@ -176,45 +191,55 @@ function draw_panel(frm, state) {
 		if (can("create")) {
 			frm.add_custom_button(SHOP_ACTIONS.create.label, () => run_action(frm, "create")).addClass("btn-primary");
 		}
-		for (const action of ["apply", "health", "backup", "resume", "pause", "close"]) {
+		// 2026-12-23 (owner: modern look): the Shop menu in groups with a line between them — look and check,
+		// send, pause/resume, and Close shop last in red.
+		if (doc.provisioned) frm.add_custom_button(__("Open shop"), () => window.open(shop_url(doc), "_blank", "noopener"), group);
+		for (const action of ["health", "backup"]) {
 			if (can(action)) frm.add_custom_button(SHOP_ACTIONS[action].label, () => run_action(frm, action), group);
+		}
+		if (doc.status !== "closed") frm.add_custom_button(__("Special price"), () => special_price(frm), group);
+		const steps = [["apply"], ["resume", "pause"], ["close"]];
+		for (const set of steps) {
+			const added = set.filter(can).map((action) => frm.add_custom_button(SHOP_ACTIONS[action].label, () => run_action(frm, action), group));
+			if (added[0]) added[0].addClass("dk-menu-break");
+			if (set[0] === "close" && added[0]) added[0].addClass("dk-menu-danger");
 		}
 	}
 
 	// 2026-12-11 (UI review): one "Sign-ins" menu for the Administrator, the Owner and the handed-over
 	// details, so the header has room for the shop's name (it was cut to "Tenai" under 8 buttons).
 	const signins = __("Sign-ins");
-	if (doc.provisioned) {
-		if (state.has_admin_password) frm.add_custom_button(__("Administrator: show password"), () => show_admin_password(frm), signins);
-		if (!state.open) {
-			frm.add_custom_button(__("Administrator: {0}", [SHOP_ACTIONS.admin_password.label]), () => run_action(frm, "admin_password"), signins);
-		}
-	}
-
-	if (doc.provisioned && doc.status !== "closed") {
-		if (state.has_owner_password) {
-			frm.add_custom_button(__("Owner: show new password (once)"), () => show_owner_password(frm), signins);
-		}
-		if (!state.open) {
-			frm.add_custom_button(__("Owner: {0}", [SHOP_ACTIONS.owner_link.label]), () => run_action(frm, "owner_link"), signins);
-			frm.add_custom_button(__("Owner: {0}", [SHOP_ACTIONS.owner_password.label]), () => run_action(frm, "owner_password"), signins);
-			frm.add_custom_button(__("Owner: {0}", [SHOP_ACTIONS.owner_sign_in.label]), () => run_action(frm, "owner_sign_in"), signins);
-		}
-	}
-
-	if (state.has_logins) {
-		frm.add_custom_button(__("Sign-in details: show"), () => show_logins(frm), signins);
-		frm.add_custom_button(__("Sign-in details: forget (after handing over)"), () => forget_logins(frm), signins);
-	}
+	// 2026-12-23 (owner: modern look): three groups under a small heading each — Administrator, Owner,
+	// First sign-in details — instead of a long prefix on every line. Labels stay unique (Frappe keeps one
+	// item per label in a menu).
+	const section = (title, items) => {
+		const added = items.filter(([show]) => show).map(([, label, fn]) => frm.add_custom_button(label, fn, signins));
+		if (!added[0]) return;
+		$(`<div class="dropdown-header dk-menu-head">${frappe.utils.escape_html(title)}</div>`).insertBefore(added[0]);
+	};
+	const live = doc.provisioned && doc.status !== "closed";
+	section(__("Administrator"), [
+		[doc.provisioned && state.has_admin_password, __("Show Administrator password"), () => show_admin_password(frm)],
+		[doc.provisioned && !state.open, SHOP_ACTIONS.admin_password.label, () => run_action(frm, "admin_password")],
+	]);
+	section(__("Owner"), [
+		[live && state.has_owner_password, __("Show new Owner password (once)"), () => show_owner_password(frm)],
+		[live && !state.open, SHOP_ACTIONS.owner_link.label, () => run_action(frm, "owner_link")],
+		[live && !state.open, SHOP_ACTIONS.owner_password.label, () => run_action(frm, "owner_password")],
+		[live && !state.open, SHOP_ACTIONS.owner_sign_in.label, () => run_action(frm, "owner_sign_in")],
+	]);
+	section(__("First sign-in details"), [
+		[state.has_logins, __("Show sign-in details"), () => show_logins(frm)],
+		[state.has_logins, __("Forget sign-in details (after handing over)"), () => forget_logins(frm)],
+	]);
 	if (doc.provisioned && doc.status !== "closed") {
 		frm.add_custom_button(__("Record payment"), () => frappe.new_doc("Tenant Payment", { tenant: doc.name }));
 	}
-	if (doc.provisioned) {
-		frm.add_custom_button(__("Open shop"), () => window.open(shop_url(doc), "_blank", "noopener"), __("Shop"));
-	}
-	if (!frm.is_new() && doc.status !== "closed") {
+	if (state.open) {
+		// While an action runs only these two stay (the others wait for it to end).
+		if (doc.provisioned) frm.add_custom_button(__("Open shop"), () => window.open(shop_url(doc), "_blank", "noopener"), __("Shop"));
 		// T-077: a special price for this one shop (also before Create shop).
-		frm.add_custom_button(__("Special price"), () => special_price(frm), __("Shop"));
+		if (doc.status !== "closed") frm.add_custom_button(__("Special price"), () => special_price(frm), __("Shop"));
 	}
 }
 
@@ -280,6 +305,80 @@ async function special_price(frm) {
 	draw();
 }
 
+// 2026-12-23 (owner: modern look): a summary strip between the banner and the tabs, so the address,
+// plan, dates, staff and last backup stay in view on every tab; the address opens the shop and has Copy.
+// The Health tab starts with the same numbers as cards. Read-only: it only shows saved fields.
+const BACKUP_OLD_HOURS = 48;
+function draw_summary(frm) {
+	frm.layout.wrapper.find(".dk-tenant-summary-wrap").remove();
+	frm.fields_dict.sec_health && $(frm.fields_dict.sec_health.wrapper).find(".dk-tenant-stats").remove();
+	const doc = frm.doc;
+	// The strip shows the address (with Copy), so the Overview tab does not say it again.
+	frm.toggle_display("site_name", frm.is_new() || !doc.site_name);
+	frm.toggle_display("product", frm.is_new() || !doc.site_name); // shown in the strip next to the plan
+	if (frm.is_new() || !doc.site_name) return;
+	const esc = frappe.utils.escape_html;
+	const day = (v) => (v ? frappe.datetime.str_to_user(v).split(" ")[0] : "");
+	const ago = (v) => (v ? frappe.datetime.prettyDate(v) : __("never"));
+	const old_backup = doc.provisioned && (!doc.last_backup
+		|| moment().diff(moment(doc.last_backup), "hours") > BACKUP_OLD_HOURS);
+	const items = [];
+	const add = (label, value, tone) => value !== "" && value != null && items.push(
+		`<div class="dk-sum-item"><div class="dk-sum-label">${esc(label)}</div><div class="dk-sum-value${tone ? " dk-sum-value--" + tone : ""}">${value}</div></div>`);
+	const address = doc.provisioned
+		? `<a href="${esc(shop_url(doc))}" target="_blank" rel="noopener">${esc(doc.site_name)}</a>
+			<button type="button" class="btn btn-default btn-xs icon-btn dk-sum-copy" title="${esc(__("Copy address"))}" aria-label="${esc(__("Copy address"))}">${frappe.utils.icon("copy", "sm")}</button>`
+		: `${esc(doc.site_name)} <span class="text-muted">· ${esc(__("not created yet"))}</span>`;
+	add(__("Shop address"), address);
+	add(__("Plan"), esc([doc.plan, doc.product].filter(Boolean).join(" · ")));
+	if (doc.status === "trial" && doc.trial_ends) add(__("Free trial ends"), esc(day(doc.trial_ends)));
+	else if (doc.paid_until) add(__("Paid until"), esc(day(doc.paid_until)), doc.status === "grace" ? "warn" : "");
+	if (doc.provisioned) {
+		add(__("Staff users"), esc(String(doc.users_count || 0)));
+		add(__("Last backup"), esc(ago(doc.last_backup)), old_backup ? "warn" : "");
+	}
+	// Inside Frappe's own section / column boxes, so its edges line up with the fields below at any width.
+	const $strip = $(`<div class="form-section dk-tenant-summary-wrap"><div class="section-body"><div class="form-column col-sm-12">
+		<div class="dk-tenant-summary">${items.join("")}</div></div></div></div>`);
+	$strip.on("click", ".dk-sum-copy", (e) => {
+		frappe.utils.copy_to_clipboard(shop_url(doc)); // Frappe also says "Copied to clipboard"
+		const $b = $(e.currentTarget).html(frappe.utils.icon("check", "sm")).attr("title", __("Copied"));
+		setTimeout(() => $b.html(frappe.utils.icon("copy", "sm")).attr("title", __("Copy address")), 2000);
+	});
+	frm.layout.page.before($strip);
+
+	// The cards replace the Health boxes (they said the same things again just below, in two uneven columns).
+	// A class, not toggle_display: with every field hidden Frappe would hide the whole section, cards too.
+	for (const f of ["provisioned", "users_count", "bills_this_month", "db_size_mb", "last_sign_in", "last_backup", "health_checked", "last_error"]) {
+		frm.fields_dict[f] && $(frm.fields_dict[f].wrapper).toggleClass("dk-replaced", !!doc.provisioned);
+	}
+	if (!doc.provisioned || !frm.fields_dict.sec_health) return;
+	const stat = (label, value, tone) => `<div class="dk-stat${tone ? " dk-stat--" + tone : ""}"><div class="dk-stat-label">${esc(label)}</div><div class="dk-stat-value">${esc(value)}</div></div>`;
+	const mb = doc.db_size_mb ? `${format_number(doc.db_size_mb, null, 1)} MB` : "—";
+	$(`<div class="dk-tenant-stats">
+		${stat(__("Staff users"), String(doc.users_count || 0))}
+		${stat(__("Bills this month"), String(doc.bills_this_month || 0))}
+		${stat(__("Database size"), mb)}
+		${stat(__("Last backup"), ago(doc.last_backup), old_backup ? "warn" : "")}
+		${stat(__("Last staff sign-in"), ago(doc.last_sign_in))}
+		${stat(__("Health checked"), ago(doc.health_checked))}
+	</div>${doc.last_error ? `<div class="dk-tenant-error"><b>${esc(__("Last problem"))}:</b> ${esc(doc.last_error)}</div>` : ""}`)
+		.insertBefore($(frm.fields_dict.sec_health.wrapper).children(".section-body").first()); // the body is a flex row of columns
+}
+
+// 2026-12-23: the Address name hint shows this server's real address ("stg-…" on staging; it said
+// .deskanion.com everywhere) and, while typing a new client, the address it will get.
+function address_hint(frm) {
+	const pattern = frappe.boot.erp_panel_site_pattern;
+	if (!pattern) return;
+	// Same cleaning as the server (rules.normalise_slug) and the /start page.
+	const typed = (frm.doc.slug || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")
+		.replace(/-{2,}/g, "-").slice(0, 40).replace(/-+$/, "");
+	const text = !frm.is_new() && frm.doc.site_name ? __("Shop opens at {0}. Cannot be changed.", [frm.doc.site_name])
+		: __("Shop opens at {0}. Cannot be changed later.", [typed ? pattern.replace("NAME", typed) : pattern]);
+	frm.set_df_property("slug", "description", frappe.utils.escape_html(text));
+}
+
 function shop_url(doc) {
 	if (doc.site_name.endsWith(".localhost")) return `http://${doc.site_name}:${window.location.port || 80}`;
 	return `https://${doc.site_name}`;
@@ -313,6 +412,13 @@ function run_action(frm, action) {
 	else frappe.confirm(text, go);
 }
 
+// Every sign-in box: Copy says "Copied" for a moment (2026-12-23; only the Owner password box did).
+function copy_secret(d, text) {
+	frappe.utils.copy_to_clipboard(text);
+	const $b = d.get_primary_btn().text(__("Copied"));
+	setTimeout(() => $b.text(__("Copy")), 2000);
+}
+
 function show_logins(frm) {
 	frappe.call({ method: "erp_control.ops.show_logins", type: "POST", args: { tenant: frm.doc.name } }).then((r) => {
 		const text = (r.message || []).join("\n");
@@ -322,9 +428,7 @@ function show_logins(frm) {
 				{ fieldtype: "HTML", options: `<p class="text-muted">${__("Give these to the shop owner in person or on a call. Each person changes the password at first sign-in. This viewing is logged.")}</p><pre class="dk-tenant-secret">${frappe.utils.escape_html(text)}</pre>` },
 			],
 			primary_action_label: __("Copy"),
-			primary_action() {
-				frappe.utils.copy_to_clipboard(text);
-			},
+			primary_action: () => copy_secret(d, text),
 		});
 		d.show();
 	});
@@ -339,9 +443,7 @@ function show_admin_password(frm) {
 				{ fieldtype: "HTML", options: `<p class="text-muted">${__("For your own support work only. Never give it to the shop: the owner uses the Owner sign-in. This viewing is logged.")}</p><p>${__("User")}: <b>Administrator</b></p><pre class="dk-tenant-secret">${frappe.utils.escape_html(text)}</pre>` },
 			],
 			primary_action_label: __("Copy"),
-			primary_action() {
-				frappe.utils.copy_to_clipboard(text);
-			},
+			primary_action: () => copy_secret(d, text),
 		});
 		d.show();
 	});
@@ -364,11 +466,7 @@ function show_owner_password(frm) {
 				{ fieldtype: "HTML", options: `<p class="text-muted">${__("Shown only this once: it is now removed from the panel. Read it to the owner on a call (never by email or WhatsApp) and ask them to change it after signing in. This viewing is logged.")}</p><p>${__("Sign-in")}: <b>${frappe.utils.escape_html(owner || frm.doc.owner_email || "")}</b></p>${warn}<pre class="dk-tenant-secret">${frappe.utils.escape_html(text)}</pre>` },
 			],
 			primary_action_label: __("Copy"),
-			primary_action() {
-				frappe.utils.copy_to_clipboard(text);
-				const $b = d.get_primary_btn().text(__("Copied"));
-				setTimeout(() => $b.text(__("Copy")), 2000);
-			},
+			primary_action: () => copy_secret(d, text),
 		});
 		d.show();
 		load_panel(frm);

@@ -22,6 +22,16 @@ body:not(.full-width) .page-container[data-page-route="Workspaces"] .layout-main
 	border-radius: var(--dk-radius-lg);
 	box-shadow: none;
 }
+/* 2026-12-23: Payment due amber and Paused red only while above 0 (public/js/panel_home.js); a 3 px bar
+   on the card's left and the number in that colour. At 0 the card stays plain. */
+.page-container:has(.editor-js-container) .widget.number-widget-box:is(.dk-count--warn, .dk-count--bad) {
+	box-shadow: inset 3px 0 0 var(--dk-count-tone);
+}
+.page-container:has(.editor-js-container) .widget.number-widget-box.dk-count--warn { --dk-count-tone: var(--dk-text-warn); }
+.page-container:has(.editor-js-container) .widget.number-widget-box.dk-count--bad { --dk-count-tone: var(--dk-text-danger); }
+.page-container:has(.editor-js-container) .widget.number-widget-box:is(.dk-count--warn, .dk-count--bad) .number {
+	color: var(--dk-count-tone);
+}
 .page-container:has(.editor-js-container) .widget.number-widget-box .widget-content .number {
 	font-size: var(--dk-font-xl);
 	font-variant-numeric: tabular-nums;
@@ -69,7 +79,8 @@ body:not(.full-width) .page-container[data-page-route="Workspaces"] .layout-main
 }
 /* Tenant Action (always locked) and submitted Tenant Payment: hide comment box and + New Email. */
 .page-container[data-page-route="Tenant Action"] :is(.comment-box, .timeline-actions),
-.page-container[data-page-route="Tenant Payment"].submitted-form :is(.comment-box, .timeline-actions) {
+.page-container[data-page-route="Tenant Payment"].submitted-form :is(.comment-box, .timeline-actions),
+.page-container[data-page-route="Control Settings"] :is(.comment-box, .timeline-actions) /* Settings: nobody comments or emails it */ {
 	display: none !important;
 }
 
@@ -128,9 +139,37 @@ body:not(.full-width) .page-container[data-page-route="Workspaces"] .layout-main
 }
 
 /* Clients list (2026-12-23): tabs above the list, and small Problem / Not sent flags in the Status column. */
-.dk-list-tabs { display: flex; flex-wrap: wrap; gap: var(--dk-space-xs); padding: var(--dk-space-sm) var(--dk-space-md); }
+/* 2026-12-23: underline tabs on one row (scrolls sideways on phones), like the shop's view switches; the
+   selected tab is bold with a dark line under it, never a solid black button. */
+.dk-list-tabs {
+	display: flex;
+	flex-wrap: nowrap;
+	gap: 2px;
+	margin: 0 var(--dk-space-md);
+	padding-top: var(--dk-space-xs);
+	border-bottom: 1px solid var(--dk-line);
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+.dk-list-tabs::-webkit-scrollbar { display: none; }
+.dk-list-tabs .dk-list-tab {
+	flex-shrink: 0;
+	white-space: nowrap;
+	height: var(--dk-control-h);
+	padding: 0 var(--dk-space-md);
+	border: 0;
+	border-radius: 0;
+	background: transparent;
+	color: var(--dk-text-muted);
+	font-size: var(--dk-font-sm);
+	font-weight: 500;
+	cursor: pointer;
+	transition: color .15s, box-shadow .15s;
+}
+.dk-list-tabs .dk-list-tab:hover { color: var(--dk-text); }
+.dk-list-tabs .dk-list-tab:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--dk-ring); }
 .dk-list-tabs .dk-list-tab.active,
-.dk-list-tabs .dk-list-tab[aria-pressed="true"] { background: var(--dk-accent); border-color: var(--dk-accent); color: var(--dk-on-accent); }
+.dk-list-tabs .dk-list-tab[aria-selected="true"] { color: var(--dk-text); font-weight: 600; box-shadow: inset 0 -2px 0 var(--dk-accent); }
 .dk-list-flag {
 	display: inline-block;
 	margin-left: var(--dk-space-xs);
@@ -143,3 +182,138 @@ body:not(.full-width) .page-container[data-page-route="Workspaces"] .layout-main
 }
 .dk-list-flag--bad { color: var(--dk-text-danger); }
 .dk-list-flag--warn { color: var(--dk-text-warn); }
+
+/* Client page (2026-12-23, owner: modern look; public tenant.js draw_summary). A strip above the tabs:
+   small grey label over the value, in a row that wraps on phones. */
+.dk-tenant-summary-wrap > .section-body { padding-top: 0; margin-top: var(--dk-space-md) !important; }
+.dk-tenant-summary {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--dk-space-md) var(--dk-space-xl);
+	margin: 0 0 var(--dk-space-xs);
+	padding: var(--dk-space-md) var(--dk-space-lg);
+	background: var(--dk-card-bg);
+	border: 1px solid var(--dk-line);
+	border-radius: var(--dk-radius-lg);
+}
+.dk-sum-item { min-width: 0; }
+.dk-sum-label { color: var(--dk-text-muted); font-size: var(--dk-font-xs); margin-bottom: 2px; }
+.dk-sum-value { color: var(--dk-text); font-size: var(--dk-font-base); font-weight: 600; font-variant-numeric: tabular-nums; display: flex; align-items: center; gap: var(--dk-space-sm); overflow-wrap: anywhere; }
+.dk-sum-value a { color: var(--dk-text); text-decoration: underline; text-underline-offset: 3px; }
+.dk-sum-value--warn { color: var(--dk-text-warn); }
+.dk-sum-copy { display: inline-flex; align-items: center; justify-content: center; }
+@media (max-width: 575px) {
+	.dk-tenant-summary { padding: var(--dk-space-sm) var(--dk-space-md); gap: var(--dk-space-sm) var(--dk-space-lg); }
+}
+
+/* Health tab: the numbers as cards; the last problem in a red box. */
+.dk-tenant-stats {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: var(--dk-space-md);
+	/* lined up with the fields (same sum as the message bar and tabs) */
+	width: calc(min(100%, var(--dk-form-body, 900px)) - 2 * var(--padding-md, 15px));
+	margin: var(--dk-space-sm) auto var(--dk-space-md);
+}
+.dk-stat { border: 1px solid var(--dk-line); border-radius: var(--dk-radius-lg); padding: var(--dk-space-sm) var(--dk-space-md); background: var(--dk-card-bg); }
+.dk-stat-label { color: var(--dk-text-muted); font-size: var(--dk-font-xs); }
+.dk-stat-value { font-size: var(--dk-font-lg); font-weight: 600; font-variant-numeric: tabular-nums; margin-top: 2px; }
+.dk-stat--warn { box-shadow: inset 3px 0 0 var(--dk-text-warn); }
+.dk-stat--warn .dk-stat-value { color: var(--dk-text-warn); }
+.dk-tenant-error {
+	width: calc(min(100%, var(--dk-form-body, 900px)) - 2 * var(--padding-md, 15px));
+	margin: 0 auto var(--dk-space-md);
+	padding: var(--dk-space-sm) var(--dk-space-md);
+	border: 1px solid var(--dk-text-danger);
+	border-radius: var(--dk-radius);
+	color: var(--dk-text-danger);
+	font-size: var(--dk-font-sm);
+	overflow-wrap: anywhere;
+}
+@media (max-width: 767px) { .dk-tenant-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Shop and Sign-ins menus: a line between groups, small headings, Close shop in red. */
+.dropdown-menu .dropdown-item.dk-menu-break:not(:first-child) { border-top: 1px solid var(--dk-line); margin-top: var(--dk-space-xs); padding-top: var(--dk-space-sm); }
+.dropdown-menu .dk-menu-head { color: var(--dk-text-muted); font-size: var(--dk-font-xs); font-weight: 600; padding: var(--dk-space-sm) var(--dk-space-md) 2px; }
+.dropdown-menu .dk-menu-head:not(:first-child) { border-top: 1px solid var(--dk-line); margin-top: var(--dk-space-xs); }
+.dropdown-menu .dropdown-item.dk-menu-danger { color: var(--dk-text-danger); }
+
+/* Rules page area chips (2026-12-23): jump to an area; the number is its rules (matching the search). */
+.platform-rules .pr-count { display: flex; align-items: center; gap: var(--dk-space-sm); }
+.platform-rules .pr-chips { display: flex; flex-wrap: wrap; gap: var(--dk-space-xs); margin-top: var(--dk-space-sm); }
+.platform-rules .pr-chip {
+	height: var(--dk-control-h);
+	padding: 0 var(--dk-space-md);
+	border: 1px solid var(--dk-line);
+	border-radius: var(--dk-radius);
+	background: var(--dk-card-bg);
+	color: var(--dk-text);
+	font-size: var(--dk-font-sm);
+	cursor: pointer;
+}
+.platform-rules .pr-chip:hover { border-color: var(--dk-field-border-hover); }
+.platform-rules .pr-chip:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--dk-ring); }
+.platform-rules .pr-chip-n { color: var(--dk-text-muted); font-variant-numeric: tabular-nums; margin-left: 2px; }
+.platform-rules .pr-area { scroll-margin-top: calc(var(--navbar-height, 48px) + var(--page-head-height, 56px) + var(--dk-space-md)); }
+
+/* Panel forms, even spacing (owner 2026-12-23: "History buttons one on another while the right side is empty").
+   History links: one row of equal boxes after the heading, wrapping on a narrow screen, not a 250 px column. */
+.form-links .form-documents > .row > .col-md-4:only-child {
+	flex: 0 0 100%;
+	max-width: 100%;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--dk-space-sm);
+}
+.form-links .form-documents > .row > .col-md-4:only-child > .form-link-title { flex: 0 0 100%; margin: 0; }
+.form-links .form-documents > .row > .col-md-4:only-child > .document-link { flex: 0 1 240px; max-width: none; margin: 0; }
+.form-links .section-body { padding-bottom: var(--dk-space-md); }
+
+/* The blue / orange / red line at the top of a form: a rounded box lined up with the fields (it ran edge
+   to edge), words and × in one row. Same look as the shop's (deskanion.css, body.mandi-staff). */
+.page-container:has(.form-layout) .form-message-container {
+	padding-inline: var(--padding-md, 15px);
+}
+.page-container:has(.form-layout) .form-message-container > .form-message {
+	width: calc(min(100%, var(--dk-form-body, 900px)) - 2 * var(--padding-md, 15px));
+	margin: var(--dk-space-md) auto 0;
+	border-radius: var(--dk-radius);
+	display: flex;
+	align-items: center;
+	gap: var(--dk-space-md);
+}
+.page-container:has(.form-layout) .form-message-container > .form-message > :first-child:not(.close-message) { flex: 1 1 auto; min-width: 0; }
+.page-container:has(.form-layout) .form-message-container > .form-message > .close-message {
+	position: static;
+	padding: 0;
+	margin-left: auto;
+	flex: 0 0 auto;
+	display: inline-flex;
+	align-items: center;
+}
+
+/* Tabs (Overview, Owner…): the first tab starts where the fields start (it began 19 px further left). */
+.page-container:has(.form-layout) .form-tabs-list { padding-inline: var(--padding-md, 15px); }
+.page-container:has(.form-layout) .form-tabs-list > .form-tabs {
+	width: calc(min(100%, var(--dk-form-body, 900px)) - 2 * var(--padding-md, 15px));
+	margin-inline: auto;
+}
+.page-container:has(.form-layout) .form-tabs-list > .form-tabs > .nav-item:first-child > .nav-link { margin-left: 0; }
+
+/* Payment page (2026-12-23): the due sums as one row of label + amount (tenant_payment.js show_due). */
+.dk-due { display: flex; flex-wrap: wrap; gap: var(--dk-space-xs) var(--dk-space-xl); }
+.dk-due-item { display: inline-flex; align-items: baseline; gap: var(--dk-space-xs); font-variant-numeric: tabular-nums; }
+.dk-due-label { opacity: .8; font-size: var(--dk-font-sm); }
+
+/* Plan page features (2026-12-23, tenant_plan.js feature_switches): two columns of switch + name. */
+.dk-feature-list {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--dk-space-sm) var(--dk-space-xl);
+	width: calc(min(100%, var(--dk-form-body, 900px)) - 2 * var(--padding-md, 15px));
+	margin: var(--dk-space-sm) auto var(--dk-space-md);
+}
+.dk-feature { display: flex; align-items: center; gap: var(--dk-space-sm); margin: 0; font-weight: 400; cursor: pointer; }
+@media (max-width: 575px) { .dk-feature-list { grid-template-columns: 1fr; } }
+.frappe-control.dk-replaced { display: none !important; }

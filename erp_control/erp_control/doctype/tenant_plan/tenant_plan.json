@@ -8,26 +8,45 @@
  "editable_grid": 1,
  "engine": "InnoDB",
  "field_order": [
+  "sec_main",
   "plan_name",
-  "product",
-  "enabled",
-  "is_trial_plan",
-  "price_month",
-  "setup_charge",
   "cb1",
+  "product",
+  "sec_price",
+  "price_month",
+  "cb_price",
+  "setup_charge",
+  "sec_limits",
   "max_users",
+  "cb_limits",
   "max_bills_month",
+  "sec_flags",
+  "enabled",
+  "cb_flags",
+  "is_trial_plan",
+  "sec_flags",
+  "enabled",
+  "cb_flags",
+  "is_trial_plan",
   "sec_features",
   "features"
  ],
  "fields": [
   {
+   "fieldname": "sec_main",
+   "fieldtype": "Section Break",
+   "hide_border": 1
+  },
+  {
    "fieldname": "plan_name",
    "fieldtype": "Data",
-   "in_list_view": 1,
    "label": "Plan name",
    "reqd": 1,
    "unique": 1
+  },
+  {
+   "fieldname": "cb1",
+   "fieldtype": "Column Break"
   },
   {
    "default": "Mandi",
@@ -39,17 +58,9 @@
    "reqd": 1
   },
   {
-   "default": "1",
-   "fieldname": "enabled",
-   "fieldtype": "Check",
-   "in_list_view": 1,
-   "label": "Can be chosen"
-  },
-  {
-   "default": "0",
-   "fieldname": "is_trial_plan",
-   "fieldtype": "Check",
-   "label": "Free trial plan"
+   "fieldname": "sec_price",
+   "fieldtype": "Section Break",
+   "hide_border": 1
   },
   {
    "fieldname": "price_month",
@@ -58,26 +69,80 @@
    "label": "Price a month (₹)"
   },
   {
+   "fieldname": "cb_price",
+   "fieldtype": "Column Break"
+  },
+  {
    "fieldname": "setup_charge",
    "fieldtype": "Currency",
    "label": "One-time setup charge (₹)",
    "default": "0",
-   "description": "Added once, to the shop's first payment on this plan. 0 = none."
+   "description": "Added once, to the shop's first payment on this plan. 0 = none.",
+   "in_list_view": 1
   },
   {
-   "fieldname": "cb1",
-   "fieldtype": "Column Break"
+   "fieldname": "sec_limits",
+   "fieldtype": "Section Break",
+   "hide_border": 1
   },
   {
    "fieldname": "max_users",
    "fieldtype": "Int",
    "label": "Most staff users (0 = no limit)",
-   "description": "Sign-ins allowed, the Owner included (Owner + 3 staff = 4). 0 = no limit."
+   "description": "Sign-ins allowed, the Owner included (Owner + 3 staff = 4). 0 = no limit.",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "cb_limits",
+   "fieldtype": "Column Break"
   },
   {
    "fieldname": "max_bills_month",
    "fieldtype": "Int",
    "label": "Most bills a month (0 = no limit)"
+  },
+  {
+   "fieldname": "sec_flags",
+   "fieldtype": "Section Break"
+  },
+  {
+   "default": "1",
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Can be chosen"
+  },
+  {
+   "fieldname": "cb_flags",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "0",
+   "fieldname": "is_trial_plan",
+   "fieldtype": "Check",
+   "label": "Free trial plan"
+  },
+  {
+   "fieldname": "sec_flags",
+   "fieldtype": "Section Break",
+   "hide_border": 1
+  },
+  {
+   "default": "1",
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Can be chosen"
+  },
+  {
+   "fieldname": "cb_flags",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "0",
+   "fieldname": "is_trial_plan",
+   "fieldtype": "Check",
+   "label": "Free trial plan"
   },
   {
    "fieldname": "sec_features",
@@ -94,7 +159,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-11-30 18:00:00.000000",
+ "modified": "2026-12-23 21:45:00.000000",
  "modified_by": "Administrator",
  "module": "Erp Control",
  "name": "Tenant Plan",
@@ -119,5 +184,6 @@
  "sort_field": "plan_name",
  "sort_order": "ASC",
  "states": [],
- "track_changes": 1
+ "track_changes": 1,
+ "title_field": "plan_name"
 }

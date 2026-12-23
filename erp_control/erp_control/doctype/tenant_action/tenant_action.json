@@ -10,10 +10,10 @@
  "field_order": [
   "tenant",
   "action",
-  "status",
-  "cb1",
-  "requested_by",
   "started",
+  "cb1",
+  "status",
+  "requested_by",
   "finished",
   "sec_msg",
   "message",
@@ -38,6 +38,17 @@
    "read_only": 1
   },
   {
+   "fieldname": "started",
+   "fieldtype": "Datetime",
+   "label": "Started",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "cb1",
+   "fieldtype": "Column Break"
+  },
+  {
    "default": "queued",
    "fieldname": "status",
    "fieldtype": "Select",
@@ -47,22 +58,11 @@
    "read_only": 1
   },
   {
-   "fieldname": "cb1",
-   "fieldtype": "Column Break"
-  },
-  {
    "fieldname": "requested_by",
    "fieldtype": "Link",
    "label": "Asked by",
    "options": "User",
    "read_only": 1
-  },
-  {
-   "fieldname": "started",
-   "fieldtype": "Datetime",
-   "label": "Started",
-   "read_only": 1,
-   "in_list_view": 1
   },
   {
    "fieldname": "finished",
@@ -93,7 +93,7 @@
  "in_create": 1,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-23 14:00:00.000000",
+ "modified": "2026-12-23 21:00:00.000000",
  "modified_by": "Administrator",
  "module": "Erp Control",
  "name": "Tenant Action",

@@ -1,6 +1,6 @@
 {
  "charts": [],
- "content": "[{\"id\": \"nc1\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Open shops\", \"col\": 3}}, {\"id\": \"nc2\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"On free trial\", \"col\": 3}}, {\"id\": \"nc3\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Payment due\", \"col\": 3}}, {\"id\": \"nc4\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Paused\", \"col\": 3}}, {\"id\": \"nc_sp\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"blk1\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Needs attention</b></span>\", \"col\": 12}}, {\"id\": \"blk2\", \"type\": \"paragraph\", \"data\": {\"text\": \"<span class=\\\"text-muted\\\">A number shows how many shops are in each. Problem: an action failed. Not sent to shop: saved here, waits for Send changes or tonight. Running now: actions in progress. The cards above open payment due and paused shops.</span>\", \"col\": 12}}, {\"id\": \"na1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Problem\", \"col\": 4}}, {\"id\": \"na2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Not sent to shop\", \"col\": 4}}, {\"id\": \"na3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Running now\", \"col\": 4}}, {\"id\": \"na4\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Trial ends in 7 days\", \"col\": 4}}, {\"id\": \"blk5\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Trials not paid\", \"col\": 4}}, {\"id\": \"blk6\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"New sign-ups\", \"col\": 4}}, {\"id\": \"blk7\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"blk8\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Daily work</b></span>\", \"col\": 12}}, {\"id\": \"blk9\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Clients\", \"col\": 3}}, {\"id\": \"blk10\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Payments\", \"col\": 3}}, {\"id\": \"blk11\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Action log\", \"col\": 3}}, {\"id\": \"blk12\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"blk13\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Setup</b></span>\", \"col\": 12}}, {\"id\": \"blk14\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Plans\", \"col\": 3}}, {\"id\": \"blk15\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Settings\", \"col\": 3}}]",
+ "content": "[{\"id\": \"nc1\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Open shops\", \"col\": 3}}, {\"id\": \"nc2\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"On free trial\", \"col\": 3}}, {\"id\": \"nc3\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Payment due\", \"col\": 3}}, {\"id\": \"nc4\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Paused\", \"col\": 3}}, {\"id\": \"nc_sp\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"blk1\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Needs attention</b></span>\", \"col\": 12}}, {\"id\": \"blk2\", \"type\": \"paragraph\", \"data\": {\"text\": \"<span class=\\\"text-muted\\\">Shops that need you now. A number shows how many.</span>\", \"col\": 12}}, {\"id\": \"na1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Problem\", \"col\": 4}}, {\"id\": \"na2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Not sent to shop\", \"col\": 4}}, {\"id\": \"na3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Running now\", \"col\": 4}}, {\"id\": \"na4\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Trial ends in 7 days\", \"col\": 4}}, {\"id\": \"blk5\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Trials not paid\", \"col\": 4}}, {\"id\": \"blk6\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"New sign-ups\", \"col\": 4}}, {\"id\": \"blk7\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"blk8\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Daily work</b></span>\", \"col\": 12}}, {\"id\": \"blk9\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Clients\", \"col\": 3}}, {\"id\": \"blk10\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Payments\", \"col\": 3}}, {\"id\": \"blk11\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Action log\", \"col\": 3}}, {\"id\": \"blk11b\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Add client\", \"col\": 3}}, {\"id\": \"blk12\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"blk13\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Setup</b></span>\", \"col\": 12}}, {\"id\": \"blk14\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Plans\", \"col\": 3}}, {\"id\": \"blk15\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Settings\", \"col\": 3}}, {\"id\": \"blk16\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Rules\", \"col\": 3}}, {\"id\": \"blk17\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Developer guide\", \"col\": 3}}]",
  "creation": "2026-11-26 22:01:35.438554",
  "custom_blocks": [],
  "docstatus": 0,
@@ -13,7 +13,7 @@
  "label": "Shops",
  "link_type": "DocType",
  "links": [],
- "modified": "2026-12-23 13:00:00.000000",
+ "modified": "2026-12-23 20:00:00.000000",
  "modified_by": "Administrator",
  "module": "Erp Control",
  "name": "Shops",
@@ -147,6 +147,27 @@
    "label": "Settings",
    "link_to": "Control Settings",
    "type": "DocType"
+  },
+  {
+   "color": "Grey",
+   "doc_view": "New",
+   "label": "Add client",
+   "link_to": "Tenant",
+   "type": "DocType"
+  },
+  {
+   "color": "Grey",
+   "doc_view": "",
+   "label": "Rules",
+   "link_to": "platform-rules",
+   "type": "Page"
+  },
+  {
+   "color": "Grey",
+   "doc_view": "",
+   "label": "Developer guide",
+   "link_to": "developer-guide",
+   "type": "Page"
   }
  ],
  "standard": 1,

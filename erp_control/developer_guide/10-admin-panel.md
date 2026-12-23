@@ -13,22 +13,30 @@ Production: the `*` record already covers `admin`. Staging: the `stg-admin` reco
 
 **2. Outgoing email, once for the whole server** (sign-up codes, payment reminders, two-step codes and password resets, for the panel AND every shop; no Email Account per shop): set up in **part E2**, applied by `erp.sh mail`.
 
-**Every morning: Shops → Home.** The four cards count open, free-trial, payment-due and paused shops (click one for the list). Under **Needs attention**, each link shows how many shops are in it; open the ones above 0:
+**Every morning: Shops → Home.** The four cards count open, free-trial, payment-due and paused shops (click one for the list); **Payment due** turns amber and **Paused** red while above 0. **Add client** is at the top right (also under Daily work); Setup has Plans, Settings, Rules and this guide. Under **Needs attention**, each link shows how many shops are in it; open the ones above 0:
 - **Problem**: an action failed (red banner on the shop's page). Fix the cause, run the action again.
 - **Not sent to shop**: saved here, not sent yet. Shop → **Send changes to shop**, or it goes tonight.
 - **Running now**: actions still working (Action log).
 - **Trial ends in 7 days**: call them before the trial ends.
 - **Trials not paid** and **New sign-ups**: shops to call.
 
-**Clients** list: tabs at the top (All, Free trial, Paid, Payment due, Paused, Problem). In Status, a red **Problem** flag means the last action failed (point at it to read why), an orange **Not sent** flag means changes wait for Send changes, and a paused shop says *Paused by you* or *Not paid*.
+**Clients** list: tabs at the top (All, Free trial, Paid, Payment due, Paused, Problem; the open one is bold and underlined, and on a phone the row scrolls sideways). In Status, a red **Problem** flag means the last action failed (point at it to read why), an orange **Not sent** flag means changes wait for Send changes, and a paused shop says *Paused by you* or *Not paid*.
 
-**Payments**: **Record payment** (or a client's page → Record payment). Pick the shop and months; the line at the top says what is due (e.g. ₹2,500 setup + 1 × ₹299 = ₹2,799). Type what was really received; the line then says how much more or less it is. Submit to keep it.
+**Payments**: tabs All, Draft, Submitted, Cancelled (a draft does not move *Paid until* yet); the amount shows the months it covers (*₹ 897.00 · 3 months*). **Record payment** (or a client's page → Record payment). Pick the shop and months; the row at the top shows Setup · Plan (months × price) · Due, e.g. *Setup ₹2,500 · Plan 1 × ₹299 · Due ₹2,799*. Type what was really received: the row turns green when it matches, orange with *More* or *Less* when it differs. Submit to keep it.
 
-**Action log** (Shops → Action log): one row per action with the shop, the action, what happened and when it started; the coloured pill says Waiting, Running, Done or Failed. Filter by shop, action or result at the top.
+**Action log** (Shops → Action log): tabs All, Failed, Running, Waiting, Done; one row per action with the shop, the action, what happened and when it started; the coloured pill says Waiting, Running, Done or Failed. Filter by shop, action or result at the top.
 
-A client's page has tabs: **Overview** (status, plan, dates, special price, notes), **Owner**, **Shop setup**, **Features** and **Health** (staff users, bills this month, last backup, last problem).
+A client's page starts with a **summary strip** on every tab: the shop address (opens the shop; **Copy**), plan, paid until or free trial ends, staff users and last backup (amber after 48 hours). Then tabs: **Overview** (status, plan, dates, special price, notes), **Owner**, **Shop setup**, **Features** and **Health** (cards for staff users, bills this month, database size and last backup; the last problem in a red box). The **Shop** menu is in groups: Open shop, Check health, Back up now, Special price · Send changes to shop · Pause/Resume · **Close shop** (red). **Sign-ins** has three headed groups: Administrator, Owner, First sign-in details; every Copy button says *Copied*. While typing a new client's Address name, the hint shows the address it will get (with `stg-` on staging).
 
-**Plans.** The panel starts with one plan, **Free trial** (every feature on, no limits, price 0), also used for self sign-up. Edit it or add paid plans under **Shops → Plans** before the first real client; a shop needs a plan.
+**Settings** (two columns): the badge at the top says **Sign-up: Closed** or **Sign-up: Live · 3 of 20 today** (orange when today's limit is reached); **Open sign-up page** opens `/start`. The trial limit, trial plan and Turnstile keys show only while self sign-up is switched on.
+
+Screens say **Client**, **Payment**, **Plan**, **Action log** and **Settings**, not the table names (`erp_control/translations/en.csv`; code and filters keep Tenant…). A tab left open during a deploy shows **New update ready · Load now** at the bottom, as in the shops.
+
+**Start free trial page** (`/start`): the address it will get shows under Shop address while typing; an empty or refused box is outlined red and gets the cursor; step 2 has **Send a new code** (rests 60 s; at most 3 codes an hour to one email) and **Change email** (back to step 1, everything kept).
+
+**Rules**: chips under the count jump to an area (with its number of rules); **Clear** or Esc empties the search.
+
+**Plans.** Features are one list of switches (no Add row). The list shows the monthly price, setup charge and staff limit (*No limit* for 0); a plan's page shows *First year ₹6,088 (setup ₹2,500 + 12 × ₹299) · Each later year ₹3,588* as you type. The panel starts with one plan, **Free trial** (every feature on, no limits, price 0), also used for self sign-up. Edit it or add paid plans under **Shops → Plans** before the first real client; a shop needs a plan.
 
 **3. Lock the panel with Cloudflare Access** (free up to 50 people). **Why:** the panel can create, pause and read every shop's passwords. Access is a guard at the gate: before anyone even sees the ERP login page, Cloudflare checks they are on your list (an email code). Two doors, two logins: **door 1** Cloudflare (your Gmail + a code), **door 2** the ERP (Administrator + password).
 

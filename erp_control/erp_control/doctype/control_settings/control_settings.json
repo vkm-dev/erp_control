@@ -6,18 +6,31 @@
  "editable_grid": 1,
  "engine": "InnoDB",
  "field_order": [
+  "sec_general",
   "domain",
+  "cb_general",
   "support_contact",
+  "sec_days",
   "trial_days",
+  "cb_days",
   "grace_days",
   "sec_signup",
   "allow_self_signup",
+  "sec_signup2",
   "daily_signup_cap",
+  "cb_signup",
   "signup_plan",
+  "sec_signup3",
   "turnstile_site_key",
+  "cb_signup3",
   "turnstile_secret"
  ],
  "fields": [
+  {
+   "fieldname": "sec_general",
+   "fieldtype": "Section Break",
+   "hide_border": 1
+  },
   {
    "default": "deskanion.com",
    "description": "Shops open at NAME.this-domain",
@@ -28,15 +41,27 @@
    "reqd": 1
   },
   {
+   "fieldname": "cb_general",
+   "fieldtype": "Column Break"
+  },
+  {
    "fieldname": "support_contact",
    "fieldtype": "Data",
    "label": "Support phone or email shown to shops"
+  },
+  {
+   "fieldname": "sec_days",
+   "fieldtype": "Section Break"
   },
   {
    "default": "30",
    "fieldname": "trial_days",
    "fieldtype": "Int",
    "label": "Free trial days"
+  },
+  {
+   "fieldname": "cb_days",
+   "fieldtype": "Column Break"
   },
   {
    "default": "7",
@@ -47,7 +72,8 @@
   {
    "fieldname": "sec_signup",
    "fieldtype": "Section Break",
-   "label": "Self sign-up (Start free trial page)"
+   "label": "Self sign-up (Start free trial page)",
+   "hide_border": 1
   },
   {
    "default": "0",
@@ -56,34 +82,55 @@
    "label": "Allow traders to start a free trial themselves"
   },
   {
+   "fieldname": "sec_signup2",
+   "fieldtype": "Section Break",
+   "hide_border": 1
+  },
+  {
    "default": "20",
    "fieldname": "daily_signup_cap",
    "fieldtype": "Int",
-   "label": "Most new trials a day"
+   "label": "Most new trials a day",
+   "depends_on": "eval:doc.allow_self_signup"
+  },
+  {
+   "fieldname": "cb_signup",
+   "fieldtype": "Column Break"
   },
   {
    "fieldname": "signup_plan",
    "fieldtype": "Link",
    "label": "Plan for new trials",
-   "options": "Tenant Plan"
+   "options": "Tenant Plan",
+   "depends_on": "eval:doc.allow_self_signup"
+  },
+  {
+   "fieldname": "sec_signup3",
+   "fieldtype": "Section Break"
   },
   {
    "fieldname": "turnstile_site_key",
    "fieldtype": "Data",
    "label": "Cloudflare Turnstile site key",
-   "description": "Bot check on the sign-up page. Cloudflare dashboard → Turnstile → Add widget (domain admin.deskanion.com)."
+   "description": "Bot check on the sign-up page. Cloudflare dashboard → Turnstile → Add widget (domain admin.deskanion.com).",
+   "depends_on": "eval:doc.allow_self_signup"
+  },
+  {
+   "fieldname": "cb_signup3",
+   "fieldtype": "Column Break"
   },
   {
    "fieldname": "turnstile_secret",
    "fieldtype": "Password",
-   "label": "Cloudflare Turnstile secret key"
+   "label": "Cloudflare Turnstile secret key",
+   "depends_on": "eval:doc.allow_self_signup"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-11-26 23:00:00.000000",
+ "modified": "2026-12-23 21:45:00.000000",
  "modified_by": "Administrator",
  "module": "Erp Control",
  "name": "Control Settings",

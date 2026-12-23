@@ -42,12 +42,41 @@ function due_words(doc) {
 	}
 	return line;
 }
+// 2026-12-23 (owner: modern look): the same sums as a small summary row — Setup · Plan × months · Due ·
+// Received — green when what came in matches, orange with "₹1 more / less" when it differs. due_words
+// stays the plain sentence (screen readers, and the row's title on hover).
+function due_parts(doc) {
+	const inr = (p) => format_currency(p / 100, "INR");
+	const due = tp_paise(doc.amount_due), setup = tp_paise(doc.setup_charge), months = cint(doc.months) || 0;
+	if (!due) return null;
+	const parts = [];
+	if (doc.special_price) parts.push([__("Special price"), inr(due - setup)]);
+	else if (months > 0 && (due - setup) % months === 0) parts.push([__("Plan"), `${months} × ${inr((due - setup) / months)}`]);
+	if (setup) parts.unshift([__("Setup"), inr(setup)]);
+	parts.push([__("Due"), inr(due)]);
+	const got = tp_paise(doc.amount);
+	let tone = "blue";
+	if (got) {
+		parts.push([__("Received"), inr(got)]);
+		if (got === due) tone = "green";
+		else {
+			tone = "orange";
+			parts.push([got > due ? __("More") : __("Less"), inr(Math.abs(got - due))]);
+		}
+	}
+	return { parts, tone };
+}
 function show_due(frm) {
 	const words = due_words(frm.doc);
+	const card = due_parts(frm.doc);
 	frm.dashboard.clear_headline();
-	if (words) frm.dashboard.set_headline(frappe.utils.escape_html(words), "blue");
-	// The line says it all: the three read-only boxes stay stored but are not shown twice.
-	for (const f of ["amount_due", "setup_charge", "special_price"]) frm.toggle_display(f, !words);
+	if (card) {
+		const esc = frappe.utils.escape_html;
+		frm.dashboard.set_headline(`<div class="dk-due" title="${esc(words)}"><span class="sr-only">${esc(words)}</span>${card.parts
+			.map(([label, value]) => `<span class="dk-due-item" aria-hidden="true"><span class="dk-due-label">${esc(label)}</span><b>${esc(value)}</b></span>`).join("")}</div>`, card.tone);
+	}
+	// The row says it all: the three read-only boxes stay stored but are not shown twice.
+	for (const f of ["amount_due", "setup_charge", "special_price"]) frm.toggle_display(f, !card);
 }
 
 frappe.ui.form.on("Tenant Payment", {
@@ -55,5 +84,12 @@ frappe.ui.form.on("Tenant Payment", {
 	months: fill_due,
 	amount: show_due,
 	onload(frm) { if (frm.is_new()) fill_due(frm); },
-	refresh: show_due,
+	refresh(frm) {
+		show_due(frm);
+		// Wording rule: never a bare "Cancel". Frappe draws its button before this runs;
+		// set it again only when it is there (submitted and allowed to cancel).
+		if (frm.doc.docstatus === 1 && frm.perm?.[0]?.cancel && !frm.page.btn_secondary.hasClass("hide")) {
+			frm.page.set_secondary_action(__("Cancel payment"), function () { frm.savecancel(this); });
+		}
+	},
 });
