@@ -40,6 +40,31 @@ class TestPanelUi(IntegrationTestCase):
         # "Open shops" leaves out paused and closed ones.
         self.assertEqual(filters["Shops Open"], [["Tenant", "status", "not in", ["paused", "closed"]]])
 
+    def test_needs_attention_counts(self):
+        # 2026-12-23: Problem / Not sent to shop / Running now / Trial ends in 7 days, instead of repeating
+        # the Payment due and Paused cards as shortcuts.
+        ws = frappe.get_doc("Workspace", "Shops")
+        cuts = {s.label: s for s in ws.shortcuts}
+        for label in ("Problem", "Not sent to shop", "Running now", "Trial ends in 7 days", "Trials not paid", "New sign-ups"):
+            self.assertIn(label, cuts)
+        self.assertNotIn("Payment due", cuts)
+        blocks = {b["data"].get("shortcut_name") for b in json.loads(ws.content) if b["type"] == "shortcut"}
+        self.assertTrue({"Problem", "Not sent to shop", "Running now", "Trial ends in 7 days"} <= blocks)
+        listed = lambda label: frappe.get_all(cuts[label].link_to, filters=json.loads(cuts[label].stats_filter), pluck="name")
+        shop = frappe.get_all("Tenant", filters={"provisioned": 1, "status": ["!=", "closed"]}, pluck="name", limit=1)
+        if not shop:
+            self.skipTest("No made shop on this panel")
+        frappe.db.set_value("Tenant", shop[0], {"last_error": None, "needs_apply": 0, "status": "paid",
+                                                "trial_ends": frappe.utils.add_days(frappe.utils.today(), 30)},
+                            update_modified=False)
+        for label in ("Problem", "Not sent to shop", "Trial ends in 7 days"):
+            self.assertNotIn(shop[0], listed(label), label)
+        frappe.db.set_value("Tenant", shop[0], {"last_error": "apply: test", "needs_apply": 1, "status": "trial",
+                                                "trial_ends": frappe.utils.add_days(frappe.utils.today(), 3)},
+                            update_modified=False)
+        for label in ("Problem", "Not sent to shop", "Trial ends in 7 days"):
+            self.assertIn(shop[0], listed(label), label)
+
     def test_panel_loads_kit_then_its_own_css(self):
         files = [f.split("?")[0] for f in frappe.get_hooks("app_include_css")]
         self.assertLess(files.index("/assets/erp_core/css/deskanion.css"),
