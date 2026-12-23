@@ -20,6 +20,8 @@ Production: the `*` record already covers `admin`. Staging: the `stg-admin` reco
 - **Trial ends in 7 days**: call them before the trial ends.
 - **Trials not paid** and **New sign-ups**: shops to call.
 
+**Action log** (Shops → Action log): one row per action with the shop, the action, what happened and when it started; the coloured pill says Waiting, Running, Done or Failed. Filter by shop, action or result at the top.
+
 A client's page has tabs: **Overview** (status, plan, dates, special price, notes), **Owner**, **Shop setup**, **Features** and **Health** (staff users, bills this month, last backup, last problem).
 
 **Plans.** The panel starts with one plan, **Free trial** (every feature on, no limits, price 0), also used for self sign-up. Edit it or add paid plans under **Shops → Plans** before the first real client; a shop needs a plan.

@@ -54,7 +54,9 @@ except ImportError:  # erp_core missing from the bench: the panel still works, i
     _has_core = False
 
 app_include_css = [_core_css, _panel_asset("/assets/erp_control/css/panel.css")]
-app_include_js = [_core_loader_js, _core_guide_js]  # shared loader and guide builder (erp_core is in every image, not installed here)
+app_include_js = [_core_loader_js, _core_guide_js,  # shared loader and guide builder (erp_core is in every image, not installed here)
+                  _panel_asset("/assets/erp_control/js/panel_words.js")]  # plain words for stored values (2026-12-23)
+boot_session = "erp_control.boot.boot_session"
 web_include_css = [_core_css]
 web_include_js = [_core_web_js]
 

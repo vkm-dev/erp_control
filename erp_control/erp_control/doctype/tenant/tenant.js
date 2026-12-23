@@ -48,13 +48,8 @@ const SHOP_ACTIONS = {
 	},
 };
 
-const ACTION_WORDS = {
-	create: __("Create shop"), apply: __("Send changes"), pause: __("Pause"), resume: __("Resume"),
-	close: __("Close"), health: __("Health check"), backup: __("Backup"), payment: __("Payment"),
-	signup: __("Sign-up"), logins: __("Sign-in details"), reminder: __("Reminder"), billing: __("Billing"),
-	admin_password: __("New Administrator password"), owner_link: __("Set-password link"),
-	owner_password: __("New Owner password"), owner_sign_in: __("Change Owner sign-in email"),
-};
+// Plain words: public/js/panel_words.js (one list for the whole panel, 2026-12-23).
+const ACTION_WORDS = (window.erp_panel && erp_panel.ACTION) || {};
 
 // Plain words where Frappe shows stored names (2026-12-11, UI review): the read-only Status box shows
 // "Free trial" (not "trial"), and the History links say "Action log" / "Payments" (not the table names).
@@ -62,6 +57,14 @@ const HISTORY_WORDS = { "Tenant Action": __("Action log"), "Tenant Payment": __(
 function plain_words(frm) {
 	frm.set_df_property("status", "options",
 		Object.keys(SHOP_STATUS).map((value) => ({ value, label: SHOP_STATUS[value][0] })));
+	// 2026-12-23: no raw "slash" / "unpaid" / "offline_bills" on the page.
+	const P = window.erp_panel;
+	if (P) {
+		frm.set_df_property("number_style", "options", P.options(P.NUMBER_STYLE));
+		frm.set_df_property("paused_reason", "options", P.options(P.PAUSED_REASON, true));
+		const grid = frm.fields_dict.feature_overrides && frm.fields_dict.feature_overrides.grid;
+		if (grid) grid.update_docfield_property("feature", "options", P.options(P.features()));
+	}
 	const relabel = () => Object.entries(HISTORY_WORDS).forEach(([doctype, words]) =>
 		frm.$wrapper.find(`.document-link-badge[data-doctype="${doctype}"] .badge-link`).text(words));
 	relabel();

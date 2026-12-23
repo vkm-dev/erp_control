@@ -287,7 +287,7 @@
    "fieldtype": "Select",
    "label": "Bill number format",
    "options": "slash\ndash",
-   "description": "T-092, GST rule (16 characters, new series every 1 April). slash (default, user 2026-12-05): DM/26-27/00010, returns DM/CN26-27/0001, receipts DM/R26-27/00001. dash: DM-2627-00010. Send changes: the new format starts at once if the shop has no bill, payment or entry numbered in its current format this year; otherwise from the next 1 April (the message says which)."
+   "description": "Slash (default): DM/26-27/00010, returns DM/CN26-27/0001, receipts DM/R26-27/00001. Dash: DM-2627-00010. A new series starts every 1 April (GST: at most 16 characters). After Send changes the new format starts at once if the shop has no bill, payment or entry numbered in its current format this year; otherwise from the next 1 April (the message says which)."
   },
   {
    "fieldname": "number_code",
@@ -326,7 +326,7 @@
    "fieldname": "two_step",
    "fieldtype": "Check",
    "label": "Two-step sign-in for Owner",
-   "description": "Off by default (ADR-056). Tick to make the Owner type a phone-app code at sign-in; needs the owner email and server email."
+   "description": "Off by default. Tick to make the Owner type a phone-app code at sign-in; needs the owner email and server email."
   },
   {
    "default": "0",
@@ -431,7 +431,7 @@
    "link_fieldname": "tenant"
   }
  ],
- "modified": "2026-12-23 13:30:00.000000",
+ "modified": "2026-12-23 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "Erp Control",
  "name": "Tenant",

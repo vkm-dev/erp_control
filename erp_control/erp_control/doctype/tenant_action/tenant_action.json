@@ -23,7 +23,6 @@
   {
    "fieldname": "tenant",
    "fieldtype": "Link",
-   "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Shop",
    "options": "Tenant",
@@ -42,7 +41,6 @@
    "default": "queued",
    "fieldname": "status",
    "fieldtype": "Select",
-   "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Result",
    "options": "queued\nrunning\ndone\nfailed",
@@ -63,7 +61,8 @@
    "fieldname": "started",
    "fieldtype": "Datetime",
    "label": "Started",
-   "read_only": 1
+   "read_only": 1,
+   "in_list_view": 1
   },
   {
    "fieldname": "finished",
@@ -79,7 +78,8 @@
    "fieldname": "message",
    "fieldtype": "Small Text",
    "label": "What happened",
-   "read_only": 1
+   "read_only": 1,
+   "in_list_view": 1
   },
   {
    "fieldname": "details",
@@ -93,7 +93,7 @@
  "in_create": 1,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-11-29 12:00:00.000000",
+ "modified": "2026-12-23 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "Erp Control",
  "name": "Tenant Action",
@@ -117,5 +117,7 @@
  "rows_threshold_for_grid_search": 20,
  "sort_field": "creation",
  "sort_order": "DESC",
- "states": []
+ "states": [],
+ "title_field": "tenant",
+ "show_title_field_in_link": 0
 }

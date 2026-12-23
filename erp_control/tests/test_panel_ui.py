@@ -65,6 +65,33 @@ class TestPanelUi(IntegrationTestCase):
         for label in ("Problem", "Not sent to shop", "Trial ends in 7 days"):
             self.assertIn(shop[0], listed(label), label)
 
+    def test_plain_words_for_every_stored_value(self):
+        # 2026-12-23: lists, filters and pages show words, not "owner_password" / "done" / "slash".
+        js = (APP / "public" / "js" / "panel_words.js").read_text()
+        self.assertIn("/assets/erp_control/js/panel_words.js", " ".join(frappe.get_hooks("app_include_js")))
+
+        def block(name):
+            start = js.index(f"w.{name} = {{")
+            return js[start:js.index("};", start)]
+
+        for doctype, field, name in (("Tenant Action", "action", "ACTION"), ("Tenant Action", "status", "RESULT"),
+                                     ("Tenant", "number_style", "NUMBER_STYLE"), ("Tenant", "paused_reason", "PAUSED_REASON")):
+            words = block(name)
+            for value in filter(None, frappe.get_meta(doctype).get_field(field).options.split("\n")):
+                self.assertRegex(words, rf"\b{value}:", f"{doctype}.{field} = {value} has no plain word")
+        from erp_control import boot, rules
+
+        info = frappe._dict()
+        boot.boot_session(info)
+        self.assertEqual(set(info.erp_panel_features), set(rules.FEATURES))
+        options = set(frappe.get_meta("Tenant Feature").get_field("feature").options.split("\n"))
+        self.assertEqual(options, set(rules.FEATURES))
+
+    def test_action_log_list_columns(self):
+        meta = frappe.get_meta("Tenant Action")
+        self.assertEqual(meta.title_field, "tenant")
+        self.assertEqual([f.fieldname for f in meta.fields if f.in_list_view], ["action", "started", "message"])
+
     def test_panel_loads_kit_then_its_own_css(self):
         files = [f.split("?")[0] for f in frappe.get_hooks("app_include_css")]
         self.assertLess(files.index("/assets/erp_core/css/deskanion.css"),
