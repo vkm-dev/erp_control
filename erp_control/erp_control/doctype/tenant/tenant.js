@@ -87,8 +87,26 @@ frappe.ui.form.on("Tenant", {
 	},
 });
 
+// 2026-12-23: the 4 s check runs only while this shop's page is the one on screen (it went on after
+// leaving the page, until the action ended). A failed check (network) says so and tries again in 15 s;
+// it used to stop quietly and leave "Running…" on screen.
+function panel_on_screen(frm) {
+	const route = frappe.get_route();
+	return cur_frm === frm && route[0] === "Form" && route[1] === "Tenant" && route[2] === frm.doc.name;
+}
+
 function load_panel(frm) {
-	frappe.call({ method: "erp_control.ops.panel_state", args: { tenant: frm.doc.name } }).then((r) => {
+	const name = frm.doc.name;
+	frappe.call({
+		method: "erp_control.ops.panel_state", args: { tenant: name },
+		error: () => {
+			if (!panel_on_screen(frm) || frm.doc.name !== name) return;
+			frm.set_intro(__("Could not check the shop's status (connection?). Trying again in 15 seconds."), "orange");
+			clearTimeout(frm.erp_poll);
+			frm.erp_poll = setTimeout(() => panel_on_screen(frm) && load_panel(frm), 15000);
+		},
+	}).then((r) => {
+		if (!r || !panel_on_screen(frm) || frm.doc.name !== name) return; // left the page meanwhile
 		const state = r.message || {};
 		const was_open = frm.erp_open;
 		frm.erp_open = state.open ? state.open.name : null;
@@ -103,7 +121,8 @@ function load_panel(frm) {
 			return;
 		}
 		draw_panel(frm, state);
-		if (state.open) frm.erp_poll = setTimeout(() => frm.doc && load_panel(frm), 4000);
+		clearTimeout(frm.erp_poll);
+		if (state.open) frm.erp_poll = setTimeout(() => panel_on_screen(frm) && load_panel(frm), 4000);
 	});
 }
 
@@ -127,12 +146,16 @@ function draw_panel(frm, state) {
 
 	// A banner only when the user should notice or act; finished actions show a short pop-up when
 	// they end and stay in History.
+	// 2026-12-23: a failed action shows before "not yet sent": a failed Send changes leaves both set,
+	// and the red problem was hidden behind the orange note.
+	const unsent = doc.provisioned && doc.needs_apply && doc.status !== "closed";
 	if (state.open) {
 		frm.set_intro(progress_words(state.open), "orange");
-	} else if (doc.provisioned && doc.needs_apply && doc.status !== "closed") {
-		frm.set_intro(__("Saved here, not yet sent to the shop. Use <b>Shop → Send changes to shop</b>, or it is sent tonight."), "orange");
 	} else if (doc.last_error) {
-		frm.set_intro(__("Problem: {0}. Fix the cause and try the action again.", [frappe.utils.escape_html(doc.last_error)]), "red");
+		frm.set_intro(__("Problem: {0}. Fix the cause and try the action again (details in History → Action log).", [frappe.utils.escape_html(doc.last_error)])
+			+ (unsent ? " " + __("These changes are not sent to the shop yet.") : ""), "red");
+	} else if (unsent) {
+		frm.set_intro(__("Saved here, not yet sent to the shop. Use <b>Shop → Send changes to shop</b>, or it is sent tonight."), "orange");
 	} else {
 		frm.set_intro("");
 	}
@@ -275,9 +298,14 @@ function run_action(frm, action) {
 			frappe.show_alert({ message: __("{0}: asked. It runs in the background.", [spec.label]), indicator: "blue" });
 			load_panel(frm);
 		});
+	if (action === "owner_sign_in" && !(frm.doc.owner_email || "").trim()) {
+		frappe.msgprint(__("Type the new Owner email on this page and save first.")); // it asked "change to ?"
+		return;
+	}
 	if (!spec.ask) return go();
-	const text = spec.ask.replace("{0}", frappe.utils.escape_html(action === "create" ? frm.doc.site_name : frm.doc.shop_name))
-		.replace("{1}", frappe.utils.escape_html(frm.doc.owner_email || ""));
+	// A function, so a "$" in a shop name is kept as typed ("$&" in a plain replace string is special).
+	const fill = { "{0}": action === "create" ? frm.doc.site_name : frm.doc.shop_name, "{1}": frm.doc.owner_email || "" };
+	const text = spec.ask.replace(/\{[01]\}/g, (k) => frappe.utils.escape_html(fill[k] || ""));
 	if (spec.warn) frappe.warn(spec.label + "?", text, go, spec.label, false);
 	else frappe.confirm(text, go);
 }
@@ -324,14 +352,19 @@ function show_owner_password(frm) {
 		// The sign-in the shop actually set the password on, not just the email on this page.
 		const differs = owner && page_email && owner.toLowerCase() !== page_email;
 		const warn = differs ? `<p class="text-danger">${__("This is NOT the Owner email on this page ({0}). Sign in with the address above.", [frappe.utils.escape_html(frm.doc.owner_email)])}</p>` : "";
+		// 2026-12-23: shown once and removed from the panel when it opens, so Esc or a click beside the
+		// box no longer closes it; only the × does. Copy says "Copied" for a moment.
 		const d = new frappe.ui.Dialog({
 			title: __("New Owner password"),
+			static: true,
 			fields: [
 				{ fieldtype: "HTML", options: `<p class="text-muted">${__("Shown only this once: it is now removed from the panel. Read it to the owner on a call (never by email or WhatsApp) and ask them to change it after signing in. This viewing is logged.")}</p><p>${__("Sign-in")}: <b>${frappe.utils.escape_html(owner || frm.doc.owner_email || "")}</b></p>${warn}<pre class="dk-tenant-secret">${frappe.utils.escape_html(text)}</pre>` },
 			],
 			primary_action_label: __("Copy"),
 			primary_action() {
 				frappe.utils.copy_to_clipboard(text);
+				const $b = d.get_primary_btn().text(__("Copied"));
+				setTimeout(() => $b.text(__("Copy")), 2000);
 			},
 		});
 		d.show();

@@ -1,6 +1,8 @@
 """Public privacy notice (T-079, DPDP Act 2023): /privacy on the admin site (user decision
 2026-11-30). Contents decided in DEPLOYMENT-LOG Q-18; a lawyer reads it once before paid customers."""
 
+import re
+
 import frappe
 
 from erp_control import rules
@@ -18,6 +20,10 @@ def get_context(context):
     context.no_cache = 1
     context.title = "Privacy notice"
     context.email = support_email(s.domain)
-    context.phone = s.support_contact or ""
+    # Control Settings calls it "Support phone or email" (2026-12-23: an email was printed as "Phone a@b").
+    contact = (s.support_contact or "").strip()
+    context.contact_email = contact if "@" in contact else ""
+    context.phone = "" if "@" in contact else contact
+    context.phone_link = re.sub(r"[^\d+]", "", context.phone)
     context.updated = UPDATED
     return context
