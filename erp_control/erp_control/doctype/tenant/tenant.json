@@ -8,6 +8,7 @@
  "editable_grid": 1,
  "engine": "InnoDB",
  "field_order": [
+  "tab_overview",
   "shop_name",
   "slug",
   "site_name",
@@ -25,6 +26,9 @@
   "cb_special",
   "special_summary",
   "special_note",
+  "sec_notes",
+  "notes",
+  "tab_owner",
   "sec_owner",
   "owner_name",
   "owner_phone",
@@ -33,6 +37,7 @@
   "city",
   "source",
   "pod",
+  "tab_setup",
   "sec_shop",
   "abbr",
   "mandi_tax_percent",
@@ -44,9 +49,10 @@
   "cb3",
   "two_step",
   "khata_book_day_bills",
+  "tab_features",
   "sec_features",
   "feature_overrides",
-  "notes",
+  "tab_health",
   "sec_health",
   "provisioned",
   "users_count",
@@ -59,6 +65,11 @@
   "last_error"
  ],
  "fields": [
+  {
+   "fieldname": "tab_overview",
+   "fieldtype": "Tab Break",
+   "label": "Overview"
+  },
   {
    "bold": 1,
    "fieldname": "shop_name",
@@ -183,6 +194,21 @@
    "read_only": 1
   },
   {
+   "fieldname": "sec_notes",
+   "fieldtype": "Section Break",
+   "label": "Notes"
+  },
+  {
+   "fieldname": "notes",
+   "fieldtype": "Small Text",
+   "label": "Notes"
+  },
+  {
+   "fieldname": "tab_owner",
+   "fieldtype": "Tab Break",
+   "label": "Owner"
+  },
+  {
    "fieldname": "sec_owner",
    "fieldtype": "Section Break",
    "label": "Owner"
@@ -228,6 +254,11 @@
    "fieldtype": "Data",
    "label": "Server (pod)",
    "read_only": 1
+  },
+  {
+   "fieldname": "tab_setup",
+   "fieldtype": "Tab Break",
+   "label": "Shop setup"
   },
   {
    "fieldname": "sec_shop",
@@ -305,6 +336,11 @@
    "description": "Off by default. When On, each customer's Khata book entries are grouped by day and one bill is made at the close time (Shop settings → Close time). Entries stay editable until billed. Turn on only after training the shop on the new flow."
   },
   {
+   "fieldname": "tab_features",
+   "fieldtype": "Tab Break",
+   "label": "Features"
+  },
+  {
    "description": "Leave empty to use the plan's features.",
    "fieldname": "sec_features",
    "fieldtype": "Section Break",
@@ -317,12 +353,11 @@
    "options": "Tenant Feature"
   },
   {
-   "fieldname": "notes",
-   "fieldtype": "Small Text",
-   "label": "Notes"
+   "fieldname": "tab_health",
+   "fieldtype": "Tab Break",
+   "label": "Health"
   },
   {
-   "collapsible": 1,
    "fieldname": "sec_health",
    "fieldtype": "Section Break",
    "label": "Health (filled in by the system)"
@@ -396,7 +431,7 @@
    "link_fieldname": "tenant"
   }
  ],
- "modified": "2026-12-06 12:00:00.000000",
+ "modified": "2026-12-23 13:30:00.000000",
  "modified_by": "Administrator",
  "module": "Erp Control",
  "name": "Tenant",
