@@ -22,6 +22,8 @@ Production: the `*` record already covers `admin`. Staging: the `stg-admin` reco
 
 **Clients** list: tabs at the top (All, Free trial, Paid, Payment due, Paused, Problem). In Status, a red **Problem** flag means the last action failed (point at it to read why), an orange **Not sent** flag means changes wait for Send changes, and a paused shop says *Paused by you* or *Not paid*.
 
+**Payments**: **Record payment** (or a client's page → Record payment). Pick the shop and months; the line at the top says what is due (e.g. ₹2,500 setup + 1 × ₹299 = ₹2,799). Type what was really received; the line then says how much more or less it is. Submit to keep it.
+
 **Action log** (Shops → Action log): one row per action with the shop, the action, what happened and when it started; the coloured pill says Waiting, Running, Done or Failed. Filter by shop, action or result at the top.
 
 A client's page has tabs: **Overview** (status, plan, dates, special price, notes), **Owner**, **Shop setup**, **Features** and **Health** (staff users, bills this month, last backup, last problem).

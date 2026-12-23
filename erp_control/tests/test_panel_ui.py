@@ -100,6 +100,14 @@ class TestPanelUi(IntegrationTestCase):
         for needed in ('"last_error", "is", "set"', "hide_name_column: true", '"needs_apply"', '"paused_reason"'):
             self.assertIn(needed, js)
 
+    def test_payments_list_columns(self):
+        # 2026-12-23: shop (title), amount, date, paid by, reference; button "Record payment".
+        meta = frappe.get_meta("Tenant Payment")
+        self.assertEqual(meta.title_field, "tenant")
+        self.assertEqual([f.fieldname for f in meta.fields if f.in_list_view], ["amount", "paid_on", "mode", "reference"])
+        js = (APP / "erp_control" / "doctype" / "tenant_payment" / "tenant_payment_list.js").read_text()
+        self.assertIn('"Record payment"', js)
+
     def test_panel_loads_kit_then_its_own_css(self):
         files = [f.split("?")[0] for f in frappe.get_hooks("app_include_css")]
         self.assertLess(files.index("/assets/erp_core/css/deskanion.css"),
