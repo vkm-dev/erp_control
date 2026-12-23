@@ -82,3 +82,20 @@
 	border-radius: var(--dk-radius);
 	user-select: all;
 }
+
+/* Clients list (2026-12-23): tabs above the list, and small Problem / Not sent flags in the Status column. */
+.dk-list-tabs { display: flex; flex-wrap: wrap; gap: var(--dk-space-xs); padding: var(--dk-space-sm) var(--dk-space-md); }
+.dk-list-tabs .dk-list-tab.active,
+.dk-list-tabs .dk-list-tab[aria-pressed="true"] { background: var(--dk-accent); border-color: var(--dk-accent); color: var(--dk-on-accent); }
+.dk-list-flag {
+	display: inline-block;
+	margin-left: var(--dk-space-xs);
+	padding: 0 var(--dk-space-xs);
+	border: 1px solid currentColor;
+	border-radius: var(--dk-radius-sm, 4px);
+	font-size: var(--dk-font-xs);
+	font-weight: 500;
+	line-height: 1.4;
+}
+.dk-list-flag--bad { color: var(--dk-text-danger); }
+.dk-list-flag--warn { color: var(--dk-text-warn); }

@@ -92,6 +92,14 @@ class TestPanelUi(IntegrationTestCase):
         self.assertEqual(meta.title_field, "tenant")
         self.assertEqual([f.fieldname for f in meta.fields if f.in_list_view], ["action", "started", "message"])
 
+    def test_clients_list_tabs_and_flags(self):
+        # 2026-12-23: tabs All / Free trial / Paid / Payment due / Paused / Problem; Problem and Not sent flags.
+        js = (APP / "erp_control" / "doctype" / "tenant" / "tenant_list.js").read_text()
+        for value in frappe.get_meta("Tenant").get_field("status").options.split("\n"):
+            self.assertRegex(js, rf"\b{value}: \[", f"status {value} has no plain word in the list")
+        for needed in ('"last_error", "is", "set"', "hide_name_column: true", '"needs_apply"', '"paused_reason"'):
+            self.assertIn(needed, js)
+
     def test_panel_loads_kit_then_its_own_css(self):
         files = [f.split("?")[0] for f in frappe.get_hooks("app_include_css")]
         self.assertLess(files.index("/assets/erp_core/css/deskanion.css"),

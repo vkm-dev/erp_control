@@ -20,6 +20,8 @@ Production: the `*` record already covers `admin`. Staging: the `stg-admin` reco
 - **Trial ends in 7 days**: call them before the trial ends.
 - **Trials not paid** and **New sign-ups**: shops to call.
 
+**Clients** list: tabs at the top (All, Free trial, Paid, Payment due, Paused, Problem). In Status, a red **Problem** flag means the last action failed (point at it to read why), an orange **Not sent** flag means changes wait for Send changes, and a paused shop says *Paused by you* or *Not paid*.
+
 **Action log** (Shops → Action log): one row per action with the shop, the action, what happened and when it started; the coloured pill says Waiting, Running, Done or Failed. Filter by shop, action or result at the top.
 
 A client's page has tabs: **Overview** (status, plan, dates, special price, notes), **Owner**, **Shop setup**, **Features** and **Health** (staff users, bills this month, last backup, last problem).
