@@ -262,6 +262,10 @@ RULES = [
          "source": "UI review 2026-12-11, UI_AND_LANGUAGE.md §7.7"},
     ]},
     {"area": "Prices and bills", "rules": [
+        {"rule": "A customer with no credit limit set (or 0) can buy on khata without a limit, on every shop. When the Owner sets a limit, a bill that takes the khata above it is allowed only by the Owner, with a reason. Khata book shops have no limits at all.",
+         "why": "User 2026-12-23: a customer without a limit was refused every khata bill; the Owner wants limits only for the customers who need one.",
+         "example": "Ramesh, no limit: any khata bill saves. Suresh, limit ₹10,000, owes ₹9,000: a ₹2,000 bill needs the Owner and a reason.",
+         "source": "ADR-034 (amended), credit_sale.decide_credit"},
         {"rule": "A bill uses only today's price from Today's rates; the screen never guesses a price.",
          "why": "Mandi prices change every day.",
          "example": "Tomato ₹20 today, ₹28 tomorrow. No price today → 'No price today for Tomato'.",

@@ -248,7 +248,6 @@ Old development test data was removed on 2026-11-11; only the demo items, custom
 | `Cannot connect to the Docker daemon` | Docker Desktop is closed | Open it, wait, then `dev up` |
 | Wrong password | — | Section D |
 | `Private runtime env must exist with mode 0600` | File permission | `chmod 600 ~/Documents/Projects/erp/.private/runtime.env` |
-| Counter: "no credit limit: khata sale not allowed" | Customer has no khata limit | Use Cash/UPI, or set a limit in **Customers** |
 | Counter: not enough stock | Item sold out | Pick another item, or run `dev seed-demo` on a fresh site |
 | Rate missing on the Counter | No rate set for today | Set it in **Today's rate**, or run `dev seed-demo` (adds today's rates) |
 | `dev backup` says "would prune older loose backups" | Safety stop | Ask before cleaning up old backups |
