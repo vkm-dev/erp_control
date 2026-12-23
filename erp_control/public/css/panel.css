@@ -1,8 +1,12 @@
 /* Admin panel screens (2026-12-11). Only the panel's own layouts live here; fields, buttons, focus and
    colours come from the shared kit (erp_core/public/css/deskanion.css, loaded first). Tokens: --dk-*. */
 
-/* Shops desk: use the full width (Frappe keeps a workspace to a 900 px column, which left the right
-   side empty), with the four count cards on top. */
+/* Shops desk: beat Frappe's 900 px workspace cap (desktop.scss:948) so the content matches the 1200 px
+   Rules page, with the four count cards on top. */
+body:not(.full-width) .page-container[data-page-route="Workspaces"] .layout-main {
+	max-width: 1200px;
+	margin-inline: auto;
+}
 .page-container:has(.editor-js-container) .layout-main-section-wrapper,
 .page-container:has(.editor-js-container) .layout-main-section {
 	max-width: none;
@@ -12,18 +16,26 @@
 	margin: 0 auto;
 }
 .page-container:has(.editor-js-container) .widget.number-widget-box {
-	min-height: 96px;
+	min-height: 0;
+	padding: var(--dk-space-sm) var(--dk-space-md);
 	border: 1px solid var(--dk-line);
 	border-radius: var(--dk-radius-lg);
 	box-shadow: none;
 }
-/* Phones: two count cards a row, so the shortcuts stay near the top. */
+.page-container:has(.editor-js-container) .widget.number-widget-box .widget-content .number {
+	font-size: var(--dk-font-xl);
+	font-variant-numeric: tabular-nums;
+}
+/* Phones: two count cards a row, so the shortcuts stay near the top; room above the bottom tab bar. */
 @media (max-width: 575px) {
+	.page-container:has(.editor-js-container) .desk-page.page-main-content {
+		padding-bottom: calc(var(--dk-space-xl) + var(--desk-mobile-nav-height, var(--dk-space-xl)));
+	}
 	.page-container:has(.editor-js-container) .ce-block:has(.number-widget-box) {
 		flex: 0 0 50%;
 		max-width: 50%;
 	}
-	.page-container:has(.editor-js-container) .widget.number-widget-box { min-height: 72px; }
+	.page-container:has(.editor-js-container) .widget.number-widget-box { min-height: 0; }
 }
 .page-container:has(.editor-js-container) .widget.shortcut-widget-box {
 	border: 1px solid var(--dk-line);
@@ -37,10 +49,41 @@
 
 /* Panel forms (client page and others): Assign, Attachments, Tags and Share are office tools nobody uses here. */
 .page-container:has(.form-layout) .form-sidebar :is(.form-assignments, .form-attachments, .form-tags, .form-shared) {
+	display: none !important;
+}
+
+/* Admin lists: hide comment count, its dot separator and like heart; keep modified time. */
+.frappe-list .list-row-activity :is(.comment-count, .comment-count + .mx-2, .list-row-like),
+.frappe-list .list-row-head .list-liked-by-me {
+	display: none !important;
+}
+.frappe-list .list-row-activity .modified {
+	margin-right: 0;
+}
+
+/* Locked pages: hide required * on submitted/cancelled forms and on read-only fields. */
+.page-container:is(.submitted-form, .cancelled-form) .control-label.reqd::after,
+.page-container .frappe-control:has(.control-input.hide):not(:has(.control-value.hide)) .control-label.reqd::after,
+.page-container .frappe-control:has(:is(input, select, textarea):is([readonly], [disabled])) .control-label.reqd::after {
 	display: none;
+}
+/* Tenant Action (always locked) and submitted Tenant Payment: hide comment box and + New Email. */
+.page-container[data-page-route="Tenant Action"] :is(.comment-box, .timeline-actions),
+.page-container[data-page-route="Tenant Payment"].submitted-form :is(.comment-box, .timeline-actions) {
+	display: none !important;
 }
 
 /* Rules page: one card per rule, two columns on wide screens, one on phones. */
+.page-container[data-page-route="platform-rules"] .page-form {
+	max-width: 1200px;
+	margin-inline: auto;
+	padding-inline: var(--dk-space-lg);
+}
+@media (min-width: 576px) {
+	.page-container[data-page-route="platform-rules"] .page-form .frappe-control[data-fieldname="q"] {
+		min-width: 420px;
+	}
+}
 .platform-rules { max-width: 1200px; margin-inline: auto; padding: 0 var(--dk-space-lg) var(--dk-space-xl); }
 .platform-rules .pr-count {
 	color: var(--dk-text-muted);
@@ -67,6 +110,7 @@
 }
 .platform-rules .pr-rule { font-weight: 600; margin-bottom: var(--dk-space-xs); }
 .platform-rules .pr-why { color: var(--dk-text-muted); }
+.platform-rules .pr-why + .pr-why { margin-top: var(--dk-space-xs); }
 .platform-rules .pr-src { color: var(--dk-text-muted); font-size: var(--dk-font-xs); margin-top: var(--dk-space-xs); }
 @media (max-width: 991px) { .platform-rules .pr-grid { grid-template-columns: 1fr; } }
 @media (max-width: 575px) { .platform-rules { padding-bottom: var(--dk-space-lg); } }
