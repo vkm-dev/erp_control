@@ -240,7 +240,23 @@ body:not(.full-width) .page-container[data-page-route="Workspaces"] .layout-main
 
 /* Rules page area chips (2026-12-23): jump to an area; the number is its rules (matching the search). */
 .platform-rules .pr-count { display: flex; align-items: center; gap: var(--dk-space-sm); }
-.platform-rules .pr-chips { display: flex; flex-wrap: wrap; gap: var(--dk-space-xs); margin-top: var(--dk-space-sm); }
+/* 2026-12-24 (shop): equal-width area buttons in a grid; the first area's heading left and the search right on one line. */
+.platform-rules .pr-chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: var(--dk-space-xs); margin-top: var(--dk-space-sm); }
+.platform-rules .pr-chip { display: flex; align-items: center; justify-content: space-between; gap: var(--dk-space-sm); text-align: left; min-width: 0; white-space: nowrap; }
+.platform-rules .pr-head { display: flex; align-items: center; justify-content: space-between; gap: var(--dk-space-md); flex-wrap: nowrap; margin-top: var(--dk-space-xl); }
+.platform-rules .pr-head-title { display: flex; align-items: center; gap: var(--dk-space-sm); flex: 0 0 auto; min-width: 0; max-width: calc(100% - 120px - var(--dk-space-md)); }
+.platform-rules .pr-head-title .pr-area { margin: 0; white-space: nowrap; }
+.platform-rules .pr-head-title .pr-count { display: inline; margin: 0; font: inherit; color: inherit; } /* "No rule matches." in the heading's place */
+.platform-rules .pr-head-title .pr-clear { margin-left: var(--dk-space-sm); vertical-align: middle; }
+.platform-rules .pr-chips-wrap .pr-chips { margin-top: var(--dk-space-md); }
+.platform-rules .pr-head + .pr-list > .pr-grid:first-child { margin-top: var(--dk-space-sm); }
+
+.platform-rules .pr-search { flex: 0 1 420px; min-width: 120px; } /* never under the heading: it shrinks instead */
+.platform-rules .pr-search .frappe-control { margin: 0; padding: 0; width: 100%; max-width: none; flex: none; }
+.platform-rules .pr-search .control-label { display: none; }
+.platform-rules .pr-search .form-group { margin: 0; }
+.page-container[data-page-route="platform-rules"] .page-form.pr-form-empty { display: none !important; }
+@media (max-width: 575px) { .platform-rules .pr-search { flex: 1 1 120px; } .platform-rules .pr-head-title .pr-count { white-space: nowrap; } .platform-rules .pr-chips { grid-template-columns: 1fr; } }
 .platform-rules .pr-chip {
 	height: var(--dk-control-h);
 	padding: 0 var(--dk-space-md);
