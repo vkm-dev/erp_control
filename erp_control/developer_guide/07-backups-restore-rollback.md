@@ -81,7 +81,7 @@ Lost **only** data, not the server: `erp.sh restore` (part K table). Lost only a
 
 ---
 
-## K3. Second copy on Google Drive (free; built 2026-12-03, set up 2026-12-17)
+## K3. Second copy on Google Drive (free; built 2026-12-03, set up 2026-12-29)
 
 **Why:** every backup copy is at Oracle (server, bucket and boot volume backups). If the Oracle account is ever locked or closed, all of them go together. A second copy at Google removes that one weak point. The files are the same `.tar.age` files, locked with our backup key, so Google can never read shop data.
 
