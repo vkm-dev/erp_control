@@ -92,6 +92,23 @@ def check_one(name, today):
     if left:
         remind(t, left)
     send(name)
+    if t.provisioned and t.status != "closed":
+        # User 2026-12-29: the Health tab (Last backup, staff, bills, database size) was only refreshed when
+        # someone pressed Check health, so it said "never" after nightly backups had run. Now every night,
+        # in the background: one slow shop never holds up the others.
+        frappe.enqueue("erp_control.billing.health", queue="long", tenant=name, enqueue_after_commit=True)
+
+
+def health(tenant):
+    """Background job: read the shop's health into its Tenant. A shop that cannot answer keeps its old figures."""
+    from erp_control import ops
+
+    try:
+        ops._health(frappe.get_doc("Tenant", tenant))
+        frappe.db.commit()
+    except Exception:
+        frappe.db.rollback()
+        frappe.log_error(title=f"Health check failed for {tenant}", message=frappe.get_traceback())
 
 
 def remind(t, left):

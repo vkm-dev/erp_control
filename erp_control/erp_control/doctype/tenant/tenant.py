@@ -43,6 +43,7 @@ class Tenant(Document):
         self.set_short_code()
         self.set_number_format()
         self.set_unit_sizes()
+        self.set_crate_money()
         if not (self.provisioned and self.site_name):  # a created shop keeps its address
             self.site_name = shop_site(self.slug)
         plan = frappe.get_cached_doc("Tenant Plan", self.plan)
@@ -104,6 +105,28 @@ class Tenant(Document):
             frappe.throw(_(str(exc)), title=_("Unit sizes"))
         self.unit_sizes = "\n".join(f"{k} = {v:f}" for k, v in sizes.items())
         self.unit_tolerance = format(pct, "f") if pct is not None else ""
+
+    def set_crate_money(self):
+        """T-110: this client's usual crate price (sold) and crate rent; the shop's own values win."""
+        from erp_mandi import charges
+        from erp_mandi.cash_sale import CashSaleError
+
+        try:
+            price = charges.parse_price(self.crate_price)
+            rent = charges.parse_price(self.crate_rent, "Crate rent", "3")
+        except CashSaleError as exc:
+            frappe.throw(_(str(exc)), title=_("Crates"))
+        self.crate_price = format(price, "f") if price else ""
+        self.crate_rent = format(rent, "f") if rent else ""
+
+    def amount_bill_config(self):
+        """T-111: sent to the shop as site config erp_mandi_amount_bill (Send changes)."""
+        modes = {"On: Bill amount and Paid now": "whole", "On: only the amount left": "left", "Off": "off"}
+        return {"mode": modes.get(self.amount_bill_mode or "", "whole"), "tax": 1 if self.amount_bill_tax else 0}
+
+    def crates_config(self):
+        """Sent to the shop as site config erp_mandi_crates (Send changes)."""
+        return {"price": self.crate_price or "", "rent": self.crate_rent or ""}
 
     def units_config(self):
         """Sent to the shop as site config erp_mandi_units (Send changes)."""

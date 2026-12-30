@@ -58,6 +58,10 @@
   "sec_items2",
   "unit_tolerance",
   "cb_items2",
+  "crate_price",
+  "crate_rent",
+  "amount_bill_mode",
+  "amount_bill_tax",
   "sec_signin",
   "two_step",
   "cb_signin",
@@ -384,6 +388,33 @@
    "fieldtype": "Column Break"
   },
   {
+   "fieldname": "crate_price",
+   "fieldtype": "Data",
+   "label": "Price of one crate (₹)",
+   "description": "For crates sold. Empty = the shop types it. The shop's own price (Owner, Shop settings) wins over this."
+  },
+  {
+   "fieldname": "crate_rent",
+   "fieldtype": "Data",
+   "label": "Rent for one crate (₹)",
+   "description": "For crates given on rent, charged each time crates are given, e.g. 3. Empty = the shop types it. The shop's own rent wins over this."
+  },
+  {
+   "default": "On: Bill amount and Paid now",
+   "fieldname": "amount_bill_mode",
+   "fieldtype": "Select",
+   "label": "Bill without items (New bill)",
+   "options": "On: Bill amount and Paid now\nOn: only the amount left\nOff",
+   "description": "T-111: the way New bill → Without items starts (the cashier can switch). The shop's own choice (Owner, Shop settings) wins over this."
+  },
+  {
+   "default": "0",
+   "fieldname": "amount_bill_tax",
+   "fieldtype": "Check",
+   "label": "Amount includes mandi tax: starts ticked",
+   "description": "Off (usual): no mandi tax on a bill without items. The shop's own choice wins over this."
+  },
+  {
    "fieldname": "sec_signin",
    "fieldtype": "Section Break",
    "label": "Sign-in and Khata book"
@@ -502,7 +533,7 @@
    "link_fieldname": "tenant"
   }
  ],
- "modified": "2026-12-23 22:00:00.000000",
+ "modified": "2026-12-29 21:00:00.000000",
  "modified_by": "Administrator",
  "module": "Erp Control",
  "name": "Tenant",

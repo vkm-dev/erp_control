@@ -327,7 +327,7 @@ function draw_summary(frm) {
 		`<div class="dk-sum-item"><div class="dk-sum-label">${esc(label)}</div><div class="dk-sum-value${tone ? " dk-sum-value--" + tone : ""}">${value}</div></div>`);
 	const address = doc.provisioned
 		? `<a href="${esc(shop_url(doc))}" target="_blank" rel="noopener">${esc(doc.site_name)}</a>
-			<button type="button" class="btn btn-default btn-xs icon-btn dk-sum-copy" title="${esc(__("Copy address"))}" aria-label="${esc(__("Copy address"))}">${frappe.utils.icon("copy", "sm")}</button>`
+			<button type="button" class="dk-sum-copy" title="${esc(__("Copy address"))}" aria-label="${esc(__("Copy address"))}">${frappe.utils.icon("copy", "sm")}</button>`
 		: `${esc(doc.site_name)} <span class="text-muted">· ${esc(__("not created yet"))}</span>`;
 	add(__("Shop address"), address);
 	add(__("Plan"), esc([doc.plan, doc.product].filter(Boolean).join(" · ")));

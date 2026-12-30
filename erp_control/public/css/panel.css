@@ -201,7 +201,13 @@ body:not(.full-width) .page-container[data-page-route="Workspaces"] .layout-main
 .dk-sum-value { color: var(--dk-text); font-size: var(--dk-font-base); font-weight: 600; font-variant-numeric: tabular-nums; display: flex; align-items: center; gap: var(--dk-space-sm); overflow-wrap: anywhere; }
 .dk-sum-value a { color: var(--dk-text); text-decoration: underline; text-underline-offset: 3px; }
 .dk-sum-value--warn { color: var(--dk-text-warn); }
-.dk-sum-copy { display: inline-flex; align-items: center; justify-content: center; }
+.dk-sum-copy { /* user 2026-12-29: an icon the size of the address text, not a boxed button */
+  display: inline-flex; align-items: center; justify-content: center; vertical-align: -0.125em;
+  width: 1.25em; height: 1.25em; margin-left: 4px; padding: 0; border: 0; border-radius: 4px;
+  background: transparent; box-shadow: none; color: var(--text-muted); cursor: pointer; }
+.dk-sum-copy svg { width: 1em; height: 1em; }
+.dk-sum-copy:hover { color: var(--text-color); }
+.dk-sum-copy:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 @media (max-width: 575px) {
 	.dk-tenant-summary { padding: var(--dk-space-sm) var(--dk-space-md); gap: var(--dk-space-sm) var(--dk-space-lg); }
 }

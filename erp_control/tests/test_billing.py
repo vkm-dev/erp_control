@@ -135,6 +135,14 @@ class TestNightly(BillingCase):
         self.assertEqual(shop(good).status, "grace")
         logged.assert_called_once()
 
+    def test_nightly_health_is_queued(self):
+        """User 2026-12-29: Last backup said "never" after backups ran; health is now read every night."""
+        name = made()
+        frappe.db.set_value("Tenant", name, "provisioned", 1)
+        self.night(D(2026, 12, 21))
+        self.assertTrue(any(c.args and c.args[0] == "erp_control.billing.health" and c.kwargs.get("tenant") == name
+                            for c in self.enqueue.call_args_list))
+
     def test_moving_trial_end_reopens(self):
         name = made()
         self.night(D(2027, 1, 3))

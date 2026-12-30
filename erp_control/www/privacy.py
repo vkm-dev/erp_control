@@ -8,7 +8,7 @@ import frappe
 from erp_control import rules
 
 no_cache = 1
-UPDATED = "30 November 2026"
+UPDATED = "30 December 2026"  # Google Drive copy: 14 days, as the server keeps it (audit 2026-12-30)
 
 
 def support_email(domain):
