@@ -1,4 +1,4 @@
-<!-- changed: 2026-12-17 · part: Backups and safety -->
+<!-- changed: 2026-12-31 · part: Backups and safety -->
 # K. Backups, restore, rollback, keep-safe kit, Google Drive copy
 
 ## K. Backups, restore and rollback
@@ -57,6 +57,7 @@ Note: `manual/` backups have no delete rule in the bucket; remove old ones by ha
 | 5 | GitHub tokens (read, packages-write, packages-read) + their expiry dates | password manager | Clone the code, download/upload the image. Can be remade on GitHub |
 | 6 | Brevo SMTP key, Oracle Access/Secret key, Cloudflare Origin certificate | inside #2 already | Can be remade in each website if lost (new key → update `server.env` / `rclone.conf` / `origin.*`) |
 | 7 | Logins: Oracle, Cloudflare, GitHub, Brevo, healthchecks.io, Gmail (with their two-step backup codes) | password manager | Everything else is reached through these |
+| 7b | Website (deskanion.com): code in GitHub `vkm-dev/deskanion-website`; Brevo API key `deskanion-website` only in Cloudflare (deskanion-site → Settings); enquiries in Cloudflare KV `deskanion-leads` | GitHub and Cloudflare, not on the servers | A lost server does not touch it. Lost Mac: clone the repo and deploy (Q2). Lost key: make a new Brevo API key, paste it into `BREVO_API_KEY`, deploy (Q4) |
 | 8 | The release name running on production (`erp.sh check` first line, e.g. `2026.11.29-2`) | `check` | Deploy the same version on the new server |
 
 **Make the kit (on the Mac, after any change to a secrets folder), one command:**

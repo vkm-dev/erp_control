@@ -1,4 +1,4 @@
-<!-- changed: 2026-12-15 · part: Start -->
+<!-- changed: 2026-12-31 · part: Start -->
 # Start here: I want to…
 
 Every step for running Deskanion ERP is in this guide, one chapter per job, with the commands, what you should see, and examples. Use **Find in the guide** (top) to search all chapters, e.g. `restore`, `new shop`, `Cloudflare`. **Print or save as PDF** prints the open chapter.
@@ -19,6 +19,7 @@ Every step for running Deskanion ERP is in this guide, one chapter per job, with
 | Show the product to a client | Showing the product to a new client |
 | Check that screens stay fast as shops grow | Load-test shop |
 | Rehearse the panel and a release on the Mac | Mac rehearsal |
+| Change the website deskanion.com, put it live, see enquiries | Q. The website |
 
 ## Where this guide lives, and how it stays right
 

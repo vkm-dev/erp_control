@@ -1,4 +1,4 @@
-<!-- changed: 2026-12-15 · part: Servers and releases -->
+<!-- changed: 2026-12-31 · part: Servers and releases -->
 # E–F. Cloudflare, email and backup storage
 
 ## E. Cloudflare: addresses and HTTPS (20 minutes, once)
@@ -15,7 +15,7 @@
    | A | `stg-demo` | STAGING_IP | 🟠 Proxied | the staging test shop; add one `stg-SLUG` record for each staging shop |
 
    Proxied (orange cloud) = traffic goes through Cloudflare, so the server's IP stays hidden and HTTPS works.
-   **Cloudflare's note "Visitors cannot reach deskanion.com"** may stay: `*` covers every sub-address but not plain `deskanion.com`. That is fine until you want a homepage there.
+   Plain `deskanion.com` and `www` are **not** ERP records: since 2026-12-31 they belong to the website (Cloudflare Pages project `deskanion-site`, made under its **Custom domains**, see Q. The website). Leave them out of this table and never point them at the servers. (Before the website, Cloudflare showed "Visitors cannot reach deskanion.com": `*` covers every sub-address but not plain `deskanion.com`.)
 3. **HTTPS settings.** **SSL/TLS → Overview → Full (strict)**; **SSL/TLS → Edge Certificates → Always Use HTTPS: On**. **Why:** traffic is encrypted both from the visitor to Cloudflare and from Cloudflare to your server, and plain http is redirected. (These are in the **domain's** menu, not on the Email pages.)
 4. **Origin Certificate.** **SSL/TLS → Origin Server → Create Certificate** → RSA, hostnames `*.deskanion.com` and `deskanion.com`, validity 15 years → **Create**. **Why:** the server needs a certificate that Cloudflare trusts for the Cloudflare → server leg. Save both blocks, **Origin Certificate** and **Private Key**, in the password manager **now**: the Private Key is shown only once. They go onto both servers in G4.
 
