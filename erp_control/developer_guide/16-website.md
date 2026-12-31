@@ -13,7 +13,7 @@
 | Addresses | `https://deskanion.com` (home), `https://deskanion.com/mandi/` (mandi page); `www.deskanion.com` too |
 | Test address | `https://deskanion-site.pages.dev` (always the newest deploy) |
 | Enquiry form | `functions/api/enquiry.js` → email to `support@deskanion.com` through Brevo, copy kept in Cloudflare KV |
-| Links into the panel | Privacy → `admin.deskanion.com/privacy` (public); Free trial → `admin.deskanion.com/start` (see Q7) |
+| Links into the panel | Privacy → `admin.deskanion.com/privacy` (public). Free trial buttons go to the enquiry form, not the panel (Q7) |
 
 Files in the folder:
 
@@ -98,13 +98,13 @@ The website uses only `deskanion.com` and `www.deskanion.com`, added under **des
 | Green "Thank you" but no email | look in spam; Brevo → Transactional → Logs; the enquiry is still in KV (Q4) |
 | `/api/enquiry` returns the home page | deployed from the wrong folder (Q2): deploy again from inside `website/` |
 | Old page still shows | Cmd+Shift+R; the deploy output must say "Deployment complete" |
-| A Free trial button asks for a Cloudflare login | `/start` is behind Cloudflare Access (Q7) |
+| A link asks for a Cloudflare login | it points into `admin.deskanion.com` behind Cloudflare Access: only `/privacy` is public (Q7) |
 | deskanion.com does not open | Cloudflare → deskanion-site → Custom domains: both must say **Active** |
 | Shops stopped opening after a DNS change | undo it: only the two website records belong to the website (Q5) |
 
 ## Q7. Open points
 
-- **Free trial link.** The mandi page and the footers link to `admin.deskanion.com/start`, which stays behind Cloudflare Access while self sign-up is off (P. The admin panel, second app). Until sign-up opens, point those buttons to the enquiry form, or open the `start` Bypass paths when you turn sign-up on.
+- **Free trial buttons** (mandi page top, both footers) go to the enquiry form (`#contact`) since 2026-12-31: you make the trial shop yourself in the panel. `admin.deskanion.com/start` stays behind Cloudflare Access while self sign-up is off. When you turn self sign-up on: open the `start` Bypass paths (P. The admin panel, second app), check `https://admin.deskanion.com/start` opens in a private window, then point those three buttons back to it.
 - **WhatsApp:** empty until there is a Deskanion WhatsApp Business number (Q3).
 - **Google:** optionally add `deskanion.com` to Google Search Console and submit `https://deskanion.com/sitemap.xml`.
 - **Privacy at `deskanion.com/privacy`:** optional redirect to `admin.deskanion.com/privacy` (open decision 7).
