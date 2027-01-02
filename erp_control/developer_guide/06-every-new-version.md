@@ -1,4 +1,4 @@
-<!-- changed: 2026-12-30 · part: Servers and releases -->
+<!-- changed: 2027-01-02 · part: Servers and releases -->
 # J. Every new version (the routine)
 
 ## J. Every new version (the routine, about 35-45 minutes)
@@ -48,6 +48,8 @@
 `release.sh` stops with *"… has uncommitted changes"* if anything is not committed, and *"Nothing new to release"* if no app changed. You can still give a name by hand (`erp.sh build 2026.12.05-1`) after editing `apps.json` yourself; `latest` just saves that work.
 
 What `deploy` does by itself, in order: checks the disk and image → maintenance mode on (staff see "upgrading" for a few minutes; nothing is lost) → **full backup of every shop, checked and copied off-server** → starts the new version → upgrades each shop's database → email settings → maintenance off → health check. If any step fails it **stops** and prints exactly what to run next. Shops stay safely in maintenance mode until you decide.
+
+**Updates that touch money check themselves (2027-01-02):** an update that links money to bills (old paise, money given back, khata credit) runs inside `erp_mandi.money_check`: it reads every customer's khata, every account's total, every bill's total and each customer's unpaid bills before and after. If any khata, account or bill total moved by one paisa, or any customer's unpaid bills went up, the update stops, Frappe undoes all of it, and `deploy` stops at "Shop X failed to upgrade" with the backup it just took (then `rollback --restore-data`, and bring the message to Claude Code). When it passes, the deploy output shows one line per update, for example `khata money back: money check OK (every khata, account and bill total the same; unpaid bills lower by 203.00 in all)`, next to its own line (`… linked to bills, … checked, 0 left as they were`). After the deploy, a read-only report per shop: `bash deploy/server/erp.sh bench SITE execute erp_mandi.money_check.report` must say `unpaid bills more than the khata: 0` (it lists any customer that does not).
 
 Release tags never change. If a build is wrong, build `…-2`; do not reuse `…-1`.
 
