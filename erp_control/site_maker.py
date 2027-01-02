@@ -31,6 +31,18 @@ def ensure_encryption_key(site):
     return True
 
 
+def mark(site, slug):
+    """The panel's marker, written in the same step that makes the site (audit 2027-01-02, D-12): marked only
+    afterwards, a stop in between left a site every retry refused as "not made by this panel". A failure here
+    undoes the site like any other."""
+    if not slug:
+        return
+    from frappe.installer import update_site_config
+
+    from erp_control.shop_runner import MARKER
+    update_site_config(MARKER, slug, site_config_path=os.path.join(site, "site_config.json"))
+
+
 def main(site, apps):
     root, admin = os.environ.get("ERP_DB_ROOT_PASSWORD"), os.environ.get("ERP_ADMIN_PASSWORD")
     if not root or not admin:
@@ -50,6 +62,7 @@ def main(site, apps):
         _new_site(None, site, db_root_password=root, admin_password=admin, install_apps=list(apps),
                   db_type="mariadb", rollback_callback=undo, mariadb_user_host_login_scope="%")
         ensure_encryption_key(site)
+        mark(site, os.environ.get("ERP_TENANT_SLUG"))
     except BaseException:  # also SystemExit from inside the installer
         traceback.print_exc()
         try:

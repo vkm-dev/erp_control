@@ -198,11 +198,11 @@ def bench_cmd(*args):
     return result.stdout
 
 
-def make_site(site, root, admin, apps):
+def make_site(site, root, admin, apps, slug=None):
     """bench new-site with both passwords in the environment, not on the command line, where any
-    process on the server could read them (erp_control.site_maker)."""
+    process on the server could read them (erp_control.site_maker). slug: the panel's marker, written with the site."""
     bench = _bench()
-    env = _child_env({"ERP_DB_ROOT_PASSWORD": root, "ERP_ADMIN_PASSWORD": admin})
+    env = _child_env({"ERP_DB_ROOT_PASSWORD": root, "ERP_ADMIN_PASSWORD": admin, **({"ERP_TENANT_SLUG": slug} if slug else {})})
     result = subprocess.run([os.path.join(bench, "env", "bin", "python"), "-m", "erp_control.site_maker", site, *apps],
                             cwd=bench, env=env, capture_output=True, text=True, timeout=STEP_TIMEOUT, stdin=subprocess.DEVNULL)
     if result.returncode:
@@ -237,7 +237,7 @@ def _create(t):
         admin = new_admin_password()
         set_encrypted_password("Tenant", t.name, admin, ADMIN_FIELD)
         frappe.db.commit()
-        make_site(site, root, admin, ("erpnext", "erp_core", "erp_mandi"))
+        make_site(site, root, admin, ("erpnext", "erp_core", "erp_mandi"), slug=t.slug)
         steps.append("site created")
     shop(site, "mark", slug=t.slug, host_name=None if site.endswith(".localhost") else f"https://{site}")
     shop(site, "company", shop_name=t.shop_name, abbr=t.abbr)

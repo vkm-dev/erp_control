@@ -272,7 +272,7 @@ class TestAdminPassword(ControlCase):
         t = tenant().insert()
         seen = {}
 
-        def new_site(site, root, admin, apps):
+        def new_site(site, root, admin, apps, slug=None):
             seen["given"] = admin
             seen["kept"] = ops.get_decrypted_password("Tenant", t.name, ops.ADMIN_FIELD, raise_exception=False)
             raise ops.StepFailed("stop here")
@@ -295,6 +295,28 @@ class TestAdminPassword(ControlCase):
         with mock.patch.object(ops.subprocess, "run", return_value=failed), self.assertRaises(ops.StepFailed) as caught:
             ops.make_site("t070-x.localhost", "root-secret-1", "admin-secret-2", ())
         self.assertNotIn("root-secret-1", str(caught.exception))
+
+    def test_marker_is_written_with_the_site(self):
+        """Audit 2027-01-02 (D-12): the marker was written in a later step; a stop in between left a site every retry
+        refused as "not made by this panel". It now goes in with the site (site_maker), so a retry continues."""
+        import json
+        import tempfile
+
+        from erp_control import site_maker
+        from erp_control.shop_runner import MARKER
+
+        with mock.patch.object(ops.subprocess, "run", return_value=mock.Mock(returncode=0, stdout="", stderr="")) as run:
+            ops.make_site("t070-x.localhost", "root-secret-1", "admin-secret-2", ("erpnext",), slug="t070-x")
+        self.assertEqual(run.call_args.kwargs["env"]["ERP_TENANT_SLUG"], "t070-x")
+        with tempfile.TemporaryDirectory() as sites:
+            site = os.path.join(sites, "t070-x.localhost")
+            os.makedirs(site)
+            with open(os.path.join(site, "site_config.json"), "w") as f:
+                json.dump({"db_name": "x"}, f)
+            site_maker.mark(site, "t070-x")
+            site_maker.mark(site, None)  # no slug (bench use): nothing written
+            with open(os.path.join(site, "site_config.json")) as f:
+                self.assertEqual(json.load(f), {"db_name": "x", MARKER: "t070-x"})
 
     def test_failed_new_site_is_undone_and_an_existing_site_never(self):
         # Audit 2026-11-27: bench new-site undoes a failure only after asking at a keyboard; the panel
